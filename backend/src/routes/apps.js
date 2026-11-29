@@ -34,6 +34,16 @@ router.get("/apps", requireAuth, async (req, res, next) => {
       if (req.user.status !== "approved" || !req.user.emailVerified) {
         return res.json({ applications: [] });
       }
+      const [schools] = await db.query(
+        "SELECT app_access_mode FROM schools WHERE npsn = ?",
+        [req.user.npsn],
+      );
+      if (schools[0]?.app_access_mode === "all") {
+        const [rows] = await db.query(
+          "SELECT id, name, category, description, status, version, url, icon_url FROM applications ORDER BY name ASC",
+        );
+        return res.json({ applications: rows });
+      }
       const [rows] = await db.query(
         `SELECT a.id, a.name, a.category, a.description, a.status, a.version, a.url, a.icon_url
          FROM applications a
@@ -114,6 +124,13 @@ router.post("/apps", requireAuth, requireRole("admin", "superadmin", "super_user
     if (icon_url != null && (typeof icon_url !== "string" || icon_url.length > 3700000)) {
       return res.status(400).json({ error: "Ikon aplikasi tidak valid atau terlalu besar." });
     }
+    if (
+      req.user.role === "admin"
+      && status != null
+      && !["available", "offline"].includes(status)
+    ) {
+      return res.status(400).json({ error: "Admin hanya dapat mengatur status available atau offline." });
+    }
 
     const generatedId =
       id?.trim() ||
@@ -156,9 +173,40 @@ router.post("/apps", requireAuth, requireRole("admin", "superadmin", "super_user
   }
 });
 
-// PATCH /api/apps/:id (Super User Only)
-router.patch("/apps/:id", requireAuth, requireRole("super_user"), async (req, res, next) => {
+// PATCH /api/apps/:id (Super User; admin can change availability only)
+router.patch("/apps/:id", requireAuth, async (req, res, next) => {
   try {
+    if (req.user.role === "admin") {
+      const { status } = req.body;
+      if (
+        Object.keys(req.body).length !== 1
+        || !["available", "offline"].includes(status)
+      ) {
+        return res.status(403).json({
+          error: "Admin hanya dapat mengubah status aplikasi menjadi available atau offline.",
+        });
+      }
+      const [result] = await db.query(
+        "UPDATE applications SET status = ? WHERE id = ?",
+        [status, req.params.id],
+      );
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: "Aplikasi tidak ditemukan." });
+      }
+      await writeAuditLog({
+        actorId: req.user.id,
+        action: "application_status_changed",
+        details: { appId: req.params.id, status },
+      });
+      const [rows] = await db.query(
+        "SELECT id, name, category, description, status, version, url, icon_url FROM applications WHERE id = ?",
+        [req.params.id],
+      );
+      return res.json({ application: rows[0] });
+    }
+    if (!["super_user", "superadmin"].includes(req.user.role)) {
+      return res.status(403).json({ error: "Akses ditolak." });
+    }
     const allowed = ["name", "category", "description", "status", "version", "url", "icon_url"];
     const updates = [];
     const values = [];
@@ -182,7 +230,10 @@ router.patch("/apps/:id", requireAuth, requireRole("super_user"), async (req, re
       return res.status(404).json({ error: "Aplikasi tidak ditemukan." });
     }
 
-    const [rows] = await db.query("SELECT * FROM applications WHERE id = ?", [req.params.id]);
+    const [rows] = await db.query(
+      "SELECT id, name, category, description, status, version, url, icon_url FROM applications WHERE id = ?",
+      [req.params.id],
+    );
     res.json({ application: rows[0] });
   } catch (err) {
     next(err);

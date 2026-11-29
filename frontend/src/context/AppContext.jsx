@@ -54,6 +54,7 @@ export function AppProvider({ children }) {
         status: userData.status,
         institution: userData.institution || "",
         nip: userData.nip || "",
+        passwordChangeRequired: Boolean(userData.passwordChangeRequired),
       };
 
       localStorage.setItem('portal_token', token);
@@ -84,6 +85,12 @@ export function AppProvider({ children }) {
   }, []);
 
   const completeSchoolPasswordChange = (currentUser) => {
+    const nextUser = { ...currentUser, passwordChangeRequired: false };
+    setUser(nextUser);
+    persist("portal_user", nextUser);
+  };
+
+  const completeAdminPasswordChange = (currentUser) => {
     const nextUser = { ...currentUser, passwordChangeRequired: false };
     setUser(nextUser);
     persist("portal_user", nextUser);
@@ -179,6 +186,7 @@ export function AppProvider({ children }) {
       value={{
         user, theme, setTheme, favorites, recent, apps, isLoadingApps, appsError,
         login, completeSchoolLogin, completeSchoolPasswordChange, logout,
+        completeAdminPasswordChange,
         toggleFavorite, addRecent, refreshApps, updateUser
       }}
     >

@@ -8,9 +8,25 @@ import api from "../api";
 
 function Applications() {
   const { user, favorites, recent, apps, isLoadingApps, appsError, refreshApps } = useApp();
-  const filter = new URLSearchParams(useLocation().search).get("filter");
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const filter = searchParams.get("filter");
+  const searchFromUrl = searchParams.get("q") || "";
 
-  const [query, setQuery] = useState("");
+  const [queryState, setQueryState] = useState(() => ({
+    locationKey: location.key,
+    urlQuery: searchFromUrl,
+    value: searchFromUrl,
+  }));
+  const query = queryState.locationKey === location.key
+    && queryState.urlQuery === searchFromUrl
+    ? queryState.value
+    : searchFromUrl;
+  const setQuery = (value) => setQueryState({
+    locationKey: location.key,
+    urlQuery: searchFromUrl,
+    value,
+  });
   const [category, setCategory] = useState("Semua kategori");
   const [sort, setSort] = useState("Nama A-Z");
 
@@ -18,6 +34,7 @@ function Applications() {
   const [showAppModal, setShowAppModal] = useState(false);
   const [appToEdit, setAppToEdit] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
+  const [statusUpdatingId, setStatusUpdatingId] = useState("");
 
   const isSuperUser = ["superadmin", "super_user"].includes(user?.role);
   const canUploadApp = isSuperUser || user?.role === "admin";
@@ -91,6 +108,19 @@ function Applications() {
       }
     } catch (err) {
       alert(err.response?.data?.error || "Gagal menghapus aplikasi.");
+    }
+  };
+
+  const handleAppStatusChange = async (app, status) => {
+    setStatusUpdatingId(app.id);
+    try {
+      await api.patch(`/api/apps/${app.id}`, { status });
+      setToastMessage(`Status ${app.name} berhasil diubah menjadi ${status}.`);
+      await refreshApps?.();
+    } catch (error) {
+      alert(error.response?.data?.error || "Gagal mengubah status aplikasi.");
+    } finally {
+      setStatusUpdatingId("");
     }
   };
 
@@ -176,6 +206,8 @@ function Applications() {
                     app={app}
                     onDelete={handleDeleteApp}
                     onEdit={isSuperUser ? handleOpenEditApp : undefined}
+                    onStatusChange={user?.role === "admin" ? handleAppStatusChange : undefined}
+                    statusUpdating={statusUpdatingId === app.id}
                   />
                 ))}
               </div>

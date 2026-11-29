@@ -13,7 +13,8 @@ const DEFAULT_CATEGORIES = [
 const CUSTOM_CATEGORY_OPTION = "__OTHER__";
 
 function AppFormModal({ isOpen, onClose, appToEdit = null, onSuccess }) {
-  const { apps = [], refreshApps } = useApp() || {};
+  const { apps = [], refreshApps, user } = useApp() || {};
+  const isAdmin = user?.role === "admin";
 
   const [name, setName] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Administrasi");
@@ -215,8 +216,8 @@ function AppFormModal({ isOpen, onClose, appToEdit = null, onSuccess }) {
                 onChange={(e) => setStatus(e.target.value)}
               >
                 <option value="available">Available (Tersedia)</option>
-                <option value="maintenance">Maintenance (Pemeliharaan)</option>
                 <option value="offline">Offline</option>
+                {!isAdmin && <option value="maintenance">Maintenance (Pemeliharaan)</option>}
               </select>
             </label>
           </div>

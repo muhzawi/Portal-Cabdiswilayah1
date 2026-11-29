@@ -124,6 +124,16 @@ export default function SchoolExcelImportModal({ onClose, onImported }) {
       ]
     : [];
   const hasSuccessfulImport = Boolean(importResult?.createdRows.length);
+  const importIssueSummary = importResult
+    ? [
+      importResult.requestFailures.length > 0
+        && `${importResult.requestFailures.length} gagal dibuat`,
+      importResult.skippedRows.length > 0
+        && `${importResult.skippedRows.length} dilewati`,
+      importResult.emailFailures.length > 0
+        && `email password gagal dikirim untuk ${importResult.emailFailures.length} akun`,
+    ].filter(Boolean).join(", ")
+    : "";
 
   return (
     <div
@@ -175,11 +185,20 @@ export default function SchoolExcelImportModal({ onClose, onImported }) {
 
           {schoolRows.length > 0 && (
             <div className="school-excel-preview" aria-live="polite">
-              <p>
-                Ditemukan <strong>{schoolRows.length}</strong> baris:{" "}
-                <strong>{validRows.length}</strong> siap diimpor dan{" "}
-                <strong>{skippedRows.length}</strong> akan dilewati.
-              </p>
+              {validRows.length > 0 ? (
+                <p>
+                  Ditemukan <strong>{schoolRows.length}</strong> baris:{" "}
+                  <strong>{validRows.length}</strong> siap diimpor
+                  {skippedRows.length > 0 && (
+                    <> dan <strong>{skippedRows.length}</strong> akan dilewati</>
+                  )}.
+                </p>
+              ) : (
+                <p>
+                  Ditemukan <strong>{schoolRows.length}</strong> baris, tetapi
+                  tidak ada data valid untuk diimpor.
+                </p>
+              )}
               {skippedRows.length > 0 && (
                 <ul className="school-excel-issues">
                   {skippedRows.map((row) => (
@@ -208,9 +227,7 @@ export default function SchoolExcelImportModal({ onClose, onImported }) {
                   {hasSuccessfulImport
                     ? `Impor selesai: ${importResult.createdRows.length} akun berhasil dibuat.`
                     : "Upload gagal: tidak ada akun yang berhasil dibuat."}
-                  {" "}{importResult.requestFailures.length} gagal dibuat,{" "}
-                  {importResult.skippedRows.length} dilewati, dan{" "}
-                  {importResult.emailFailures.length} akun dibuat tetapi email password gagal dikirim.
+                  {importIssueSummary && ` ${importIssueSummary}.`}
                   {importResult.emailFailures.length > 0
                     && " Password sementara dapat dikirim ulang dari daftar sekolah."}
                 </span>
@@ -251,7 +268,9 @@ export default function SchoolExcelImportModal({ onClose, onImported }) {
             <Upload size={16} />
             {isImporting
               ? `Mengimpor ${progress}/${validRows.length}...`
-              : `Impor ${validRows.length} Akun Valid`}
+              : validRows.length > 0
+                ? `Impor ${validRows.length} Akun Valid`
+                : "Tidak ada akun valid"}
           </button>
         </div>
       </section>

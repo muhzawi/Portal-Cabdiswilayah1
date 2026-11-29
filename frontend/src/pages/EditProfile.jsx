@@ -9,6 +9,7 @@ function EditProfile() {
   const { user, updateUser } = useApp();
   const navigate = useNavigate();
   const isSuperUser = user?.role === "super_user";
+  const isAdmin = user?.role === "admin";
   const [form, setForm] = useState({
     fullName: user?.name || "",
     email: user?.email || "",
@@ -113,21 +114,23 @@ function EditProfile() {
             />
           </label>
           <label>
-            Asal instansi
+            {isAdmin ? "Bagian / Bidang" : "Asal instansi"}
             <input
               value={form.institution}
               onChange={(event) => updateField("institution", event.target.value)}
-              placeholder="Masukkan asal instansi"
+              placeholder={isAdmin ? "Bagian / bidang admin" : "Masukkan asal instansi"}
+              readOnly={isAdmin}
             />
+            {isAdmin && <small>Bagian / bidang dikelola oleh Super Admin.</small>}
           </label>
-          <label>
+          {!isAdmin && <label>
             NIP
             <input
               value={form.nip}
               onChange={(event) => updateField("nip", event.target.value)}
               placeholder="Masukkan NIP"
             />
-          </label>
+          </label>}
         </div>
         {error && <div className="form-error">{error}</div>}
         <div className="edit-profile-actions">

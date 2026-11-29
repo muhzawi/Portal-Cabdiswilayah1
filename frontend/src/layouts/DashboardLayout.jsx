@@ -9,7 +9,6 @@ import {
   Home,
   LogOut,
   Menu,
-  Search,
   Settings,
   Star,
   Users,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import Logo from "../components/ui/Logo";
+import GlobalSearch from "../components/GlobalSearch";
 import api from "../api";
 
 function DashboardLayout({ children }) {
@@ -125,10 +125,7 @@ function DashboardLayout({ children }) {
           >
             <Menu size={21} />
           </button>
-          <div className="header-search">
-            <Search size={18} />
-            <input placeholder="Cari aplikasi..." />
-          </div>
+          <GlobalSearch />
           <div className="header-actions">
             {isSchool && (
               <Link

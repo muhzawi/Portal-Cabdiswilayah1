@@ -5,15 +5,18 @@ Portal web terpusat untuk mengakses katalog aplikasi dan layanan pendidikan Caba
 ## Fitur Utama
 
 - Login, registrasi staff, JWT session, dan auto logout setelah 10 menit tidak aktif.
-- Role-based access control dengan tiga role: **superadmin**, **admin**, dan **staff**.
-- Approval/rejection pengguna baru oleh admin atau superadmin.
-- Superadmin dapat mengelola role, akses aplikasi, katalog, dan log aktivitas.
-- Admin dapat mengunggah aplikasi dan mengelola approval pengguna.
+- Role-based access control untuk **superadmin**, **admin**, **staff**, dan **sekolah**.
+- Superadmin dapat membuat akun admin berisi nama, email, dan bagian/bidang; password sementara dikirim melalui email dan wajib diganti saat login pertama.
+- Superadmin dapat mengelola role, akses aplikasi, katalog, akun sekolah, tugas, dan log aktivitas.
+- Admin dapat menambah aplikasi dan mengubah status aplikasi menjadi `available` atau `offline`. Admin tidak dapat mengelola pengguna, sekolah, tugas, atau log.
+- Superadmin dapat mengubah akun staff lama menjadi admin melalui pengaturan role dan mengisi bagian/bidangnya.
+- Pendaftaran staff baru memerlukan persetujuan superadmin.
 - Staff hanya dapat membuka aplikasi yang diberikan dan mengirim dokumen melalui aplikasi tersebut.
 - Sekolah masuk menggunakan NPSN dan password sementara, lalu kode OTP email; pada login pertama sekolah wajib mengganti password.
-- Superadmin dapat mengelola akun sekolah, mengirim ulang password sementara, dan memilih akses aplikasi termasuk memilih semua aplikasi.
+- Semua akun sekolah secara default mendapat akses ke semua aplikasi, termasuk aplikasi baru; superadmin dapat membatasi aplikasi untuk sekolah tertentu.
 - Superadmin dapat mengimpor banyak akun sekolah dari workbook Excel `.xlsx` menggunakan template dan panduan.
 - Pencarian aplikasi, kategori, favorit, aplikasi terakhir dibuka, tema light/dark, dan tampilan responsive mobile.
+- Pencarian global melalui dropdown untuk aplikasi, akun sekolah, akun pengguna, serta tugas/notifikasi sesuai role dan hak akses.
 
 ## Tech Stack
 
@@ -169,7 +172,50 @@ password baru sebelum dapat menggunakan portal. Untuk sekolah lama, superadmin
 dapat mengirim password sementara baru dari daftar akun sekolah. Migrasi 008
 mengakhiri sesi sekolah lama agar semua sekolah masuk kembali melalui alur ini.
 
-11. Pastikan tabel berikut tersedia:
+11. Jalankan migrasi password sementara akun admin:
+
+```bash
+mysql -u root -p portal_cabdiswilayah1 < backend/mysql/010_admin_temporary_passwords.sql
+```
+
+Migrasi ini menambahkan `users.password_change_required`. Akun admin yang dibuat
+superadmin mendapat password acak melalui email dan wajib menggantinya saat
+login pertama. Jika email gagal terkirim, superadmin dapat mengirim ulang
+password sementara dari daftar pengguna. Pastikan SMTP sudah dikonfigurasi.
+
+12. Jalankan migrasi daftar divisi admin:
+
+```bash
+mysql -u root -p portal_cabdiswilayah1 < backend/mysql/011_create_admin_departments.sql
+```
+
+Migrasi ini menyediakan divisi awal Bidang SMA, Bidang SMK, dan Tata Usaha,
+serta memasukkan bagian akun admin lama. Saat membuat atau mengedit akun admin,
+superadmin dapat memilih divisi yang tersedia atau menambahkan divisi baru
+langsung dari dropdown.
+
+13. Jalankan migrasi indeks query dan cursor pagination:
+
+```bash
+mysql -u root -p portal_cabdiswilayah1 < backend/mysql/012_add_query_indexes.sql
+```
+
+Migrasi ini menambahkan indeks gabungan untuk urutan daftar dan filter status,
+serta memperbarui indeks aktivitas, tugas, dan penerima tugas agar mendukung
+pencarian halaman berikutnya.
+
+14. Aktifkan akses semua aplikasi secara default untuk akun sekolah:
+
+```bash
+mysql -u root -p portal_cabdiswilayah1 < backend/mysql/013_default_school_all_app_access.sql
+```
+
+Migrasi ini memberi mode akses `all` ke semua akun sekolah yang sudah ada,
+menghapus daftar izin lama yang kini tidak diperlukan, dan memastikan sekolah
+baru serta aplikasi baru otomatis tersedia untuk akun sekolah. Superadmin tetap
+dapat mengubah sekolah tertentu ke mode `selected` dari form edit sekolah.
+
+15. Pastikan tabel berikut tersedia:
 
    - `users`
    - `applications`
@@ -183,6 +229,8 @@ mengakhiri sesi sekolah lama agar semua sekolah masuk kembali melalui alur ini.
    - `school_task_recipients`
    - `login_ip_attempts`
    - `auth_sessions`
+   - `password_reset_tokens`
+   - `admin_departments`
 
 > `backend/supabase/` adalah migrasi legacy/reference. Runtime backend saat ini memakai MySQL dari `backend/src/db.js`.
 
@@ -243,7 +291,7 @@ SMTP_PASS=password-smtp
 SMTP_FROM="Portal Cabdiswilayah I <no-reply@example.com>"
 ```
 
-Konfigurasi SMTP diperlukan untuk verifikasi email sekolah dan reset password. Jangan commit file `.env` atau memasukkan password/database secret ke repository.
+Konfigurasi SMTP diperlukan untuk verifikasi email sekolah, pengiriman password sementara admin, dan reset password. Jangan commit file `.env` atau memasukkan password/database secret ke repository.
 
 Jalankan backend:
 
@@ -292,11 +340,13 @@ Frontend membaca API dari `VITE_API_URL`. Backend harus mengizinkan origin front
 | Role | Hak akses |
 | --- | --- |
 | `superadmin` / `super_user` | Akses semua aplikasi, kelola aplikasi, user, role, hak akses, dan audit log. |
-| `admin` | Upload aplikasi, melihat katalog, serta menyetujui atau menolak pendaftaran staff. |
+| `admin` | Melihat katalog, menambah aplikasi, dan mengubah status aplikasi menjadi `available` atau `offline`. Divisi admin dipilih dari dropdown yang dikelola superadmin. Tidak dapat mengelola pengguna, sekolah, tugas, atau log. |
 | `staff` / `medium_user` | Membuka aplikasi yang ditugaskan dan mengirim dokumen melalui aplikasi tersebut. |
 | `school_user` | Login dengan NPSN, password, dan OTP email; wajib mengganti password sementara setelah login pertama, lalu membuka aplikasi yang ditugaskan setelah email terverifikasi dan akun disetujui. |
 
-Pendaftaran publik selalu menghasilkan akun `staff` dengan status `pending`. Role `admin` hanya dapat diberikan oleh superadmin.
+Pendaftaran publik selalu menghasilkan akun `staff` dengan status `pending`.
+Superadmin dapat membuat akun `admin` dari **Monitoring Pengguna**. Admin wajib
+mengganti password sementara setelah login pertama.
 
 ## Endpoint Utama
 
@@ -310,6 +360,7 @@ Authorization: Bearer <jwt_token>
 
 - `POST /auth/register` - registrasi staff publik.
 - `POST /auth/login` - login dan mendapatkan JWT.
+- `POST /auth/admin/change-password` - mengganti password sementara akun admin.
 - `PATCH /auth/profile` - mengubah nama lengkap user aktif.
 - `POST /auth/reset-password` - ganti password dengan validasi password lama.
 - `GET /auth/me` - mengambil data user aktif.
@@ -323,23 +374,32 @@ Authorization: Bearer <jwt_token>
 ### Aplikasi
 
 - `GET /api/apps` - katalog sesuai role/akses user.
+- `GET /api/search?q=kata-kunci` - pencarian dropdown global atas aplikasi, sekolah, pengguna, dan tugas sesuai role/hak akses.
 - `GET /api/apps/:id/redirect` - memvalidasi akses dan mengembalikan URL aplikasi.
-- `POST /api/apps` - upload aplikasi oleh admin/superadmin.
-- `PATCH /api/apps/:id` - edit aplikasi oleh superadmin.
+- `POST /api/apps` - menambah aplikasi oleh admin/superadmin.
+- `PATCH /api/apps/:id` - admin hanya mengubah status ke `available`/`offline`; superadmin dapat mengedit aplikasi.
 - `DELETE /api/apps/:id` - hapus aplikasi oleh superadmin.
 
 ### User dan Audit
 
-- `GET /api/users` - daftar user untuk admin/superadmin.
-- `PATCH /api/users/:id/approve` - menyetujui user baru.
-- `PATCH /api/users/:id/reject` - menolak user baru.
-- `PATCH /api/users/:id/role` - mengubah role menjadi `admin` atau `staff`, khusus superadmin.
+- `GET /api/users` - daftar user khusus superadmin; menerima `limit` (default 50, maksimal 100), `cursor`, `q`, dan `status`.
+- `GET /api/schools` - daftar sekolah khusus superadmin; menerima `limit` (default 50, maksimal 100), `cursor`, `q`, dan `status`.
+- `GET /api/activity-logs` - melihat audit log khusus superadmin dengan pagination cursor (`limit` default 50, maksimal 100).
+- `GET /api/school-tasks` - daftar tugas sekolah/admin dengan pagination cursor (`limit` default 50, maksimal 100).
+- Endpoint daftar mengembalikan `nextCursor`; teruskan nilainya untuk meminta halaman berikutnya. Cursor tidak perlu diurai oleh client.
+- `GET /api/users/admin-departments` - daftar divisi admin, khusus superadmin.
+- `POST /api/users/admin-departments` - menambahkan divisi baru, khusus superadmin.
+- `POST /api/users/admins` - membuat akun admin dan mengirim password sementara, khusus superadmin.
+- `POST /api/users/admins/:id/send-temporary-password` - mengirim ulang password sementara, khusus superadmin.
+- `PATCH /api/users/:id/admin-profile` - mengubah bagian/bidang akun admin, khusus superadmin.
+- `PATCH /api/users/:id/approve` - menyetujui user baru, khusus superadmin.
+- `PATCH /api/users/:id/reject` - menolak user baru, khusus superadmin.
+- `PATCH /api/users/:id/role` - mengubah role, khusus superadmin.
 - `PUT /api/users/:id/app-access` - mengatur akses aplikasi, khusus superadmin.
-- `GET /api/activity-logs` - melihat audit log, khusus superadmin.
-- `GET /api/schools`, `POST /api/schools`, `PATCH /api/schools/:npsn`, dan `DELETE /api/schools/:npsn` - mengelola akun sekolah oleh superadmin. Pembuatan menerima NPSN, nama, email, dan nomor telepon, lalu mengirim password sementara ke email sekolah.
+- `POST /api/schools`, `PATCH /api/schools/:npsn`, dan `DELETE /api/schools/:npsn` - mengelola akun sekolah oleh superadmin. Pembuatan menerima NPSN, nama, email, dan nomor telepon, lalu mengirim password sementara ke email sekolah. Sekolah baru mendapat semua aplikasi secara default.
 - `POST /api/schools/:npsn/send-temporary-password` - membuat dan mengirim password sementara baru; sekolah wajib menggantinya setelah login.
 - `/api/school-tasks` - superadmin membuat tugas ke semua sekolah aktif; sekolah melihat notifikasi, instruksi/lampiran, membuka tautan tujuan, dan menandai tugas selesai.
-- `PUT /api/schools/:npsn/app-access` - mengatur aplikasi yang dapat diakses sekolah.
+- `PUT /api/schools/:npsn/app-access` - mengatur mode akses sekolah: `all` untuk semua aplikasi (termasuk aplikasi baru) atau `selected` untuk daftar aplikasi tertentu.
 
 ## Perintah Development
 

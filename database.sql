@@ -30,12 +30,12 @@ CREATE TABLE `activity_logs` (
   `details` json DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_activity_created_at` (`created_at`),
   KEY `idx_activity_actor` (`actor_id`),
   KEY `idx_activity_target` (`target_id`),
+  KEY `idx_activity_created_id` (`created_at`,`id`),
   CONSTRAINT `fk_activity_actor` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_activity_target` FOREIGN KEY (`target_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=54 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -44,8 +44,32 @@ CREATE TABLE `activity_logs` (
 
 LOCK TABLES `activity_logs` WRITE;
 /*!40000 ALTER TABLE `activity_logs` DISABLE KEYS */;
-INSERT INTO `activity_logs` VALUES (1,'usr-1790242403755','user_rejected','usr-1790252152360',NULL,'2026-09-24 12:43:12'),(2,'usr-1790242403755','application_created',NULL,'{\"appId\": \"akademink\", \"appName\": \"akademink\"}','2026-09-24 13:01:51'),(3,'usr-1790242403755','login',NULL,NULL,'2026-10-09 11:35:30'),(4,'usr-1790242403755','login',NULL,NULL,'2026-11-15 08:32:56'),(5,'usr-1790242403755','school_created',NULL,'{\"name\": \"sd_sukasuka\"}','2026-11-15 08:33:45'),(6,'usr-1790242403755','login',NULL,NULL,'2026-11-15 08:40:04'),(7,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_sukasuka\", \"status\": \"approved\"}','2026-11-15 08:40:18'),(8,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\"]}','2026-11-15 08:40:18'),(9,'usr-1790242403755','school_deleted',NULL,'{\"npsn\": \"12345678\"}','2026-11-15 08:40:29'),(10,'usr-1790242403755','school_created',NULL,'{\"name\": \"sd_prabowoKOnt\", \"npsn\": \"12345678\"}','2026-11-15 08:41:19'),(11,'usr-1790242403755','login',NULL,NULL,'2026-11-20 08:56:45'),(13,'usr-1790242403755','login',NULL,NULL,'2026-11-20 08:59:50'),(14,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_prabowoKOnt\", \"status\": \"approved\"}','2026-11-20 09:00:27'),(15,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\"]}','2026-11-20 09:00:27'),(17,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:02:37'),(18,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:12:29'),(19,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:35:22'),(20,'usr-1790242403755','school_password_setup_link_sent',NULL,'{\"npsn\": \"12345678\"}','2026-11-20 09:36:40'),(21,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:47:43'),(22,'usr-1790242403755','school_temporary_password_sent',NULL,'{\"npsn\": \"12345678\"}','2026-11-20 09:48:02'),(24,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:52:01'),(25,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_prabowoKOnt\", \"status\": \"approved\"}','2026-11-20 09:57:26'),(26,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\"]}','2026-11-20 09:57:26'),(27,'usr-1790242403755','login',NULL,NULL,'2026-11-20 10:12:09'),(28,'usr-1790242403755','login',NULL,NULL,'2026-11-20 10:40:23'),(29,'usr-1790242403755','school_created',NULL,'{\"name\": \"testinguntuksekolah\", \"npsn\": \"12233445\"}','2026-11-20 10:40:35');
+INSERT INTO `activity_logs` VALUES (1,'usr-1790242403755','user_rejected','usr-1790252152360',NULL,'2026-09-24 12:43:12'),(2,'usr-1790242403755','application_created',NULL,'{\"appId\": \"akademink\", \"appName\": \"akademink\"}','2026-09-24 13:01:51'),(3,'usr-1790242403755','login',NULL,NULL,'2026-10-09 11:35:30'),(4,'usr-1790242403755','login',NULL,NULL,'2026-11-15 08:32:56'),(5,'usr-1790242403755','school_created',NULL,'{\"name\": \"sd_sukasuka\"}','2026-11-15 08:33:45'),(6,'usr-1790242403755','login',NULL,NULL,'2026-11-15 08:40:04'),(7,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_sukasuka\", \"status\": \"approved\"}','2026-11-15 08:40:18'),(8,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\"]}','2026-11-15 08:40:18'),(9,'usr-1790242403755','school_deleted',NULL,'{\"npsn\": \"12345678\"}','2026-11-15 08:40:29'),(10,'usr-1790242403755','school_created',NULL,'{\"name\": \"sd_prabowoKOnt\", \"npsn\": \"12345678\"}','2026-11-15 08:41:19'),(11,'usr-1790242403755','login',NULL,NULL,'2026-11-20 08:56:45'),(13,'usr-1790242403755','login',NULL,NULL,'2026-11-20 08:59:50'),(14,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_prabowoKOnt\", \"status\": \"approved\"}','2026-11-20 09:00:27'),(15,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\"]}','2026-11-20 09:00:27'),(17,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:02:37'),(18,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:12:29'),(19,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:35:22'),(20,'usr-1790242403755','school_password_setup_link_sent',NULL,'{\"npsn\": \"12345678\"}','2026-11-20 09:36:40'),(21,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:47:43'),(22,'usr-1790242403755','school_temporary_password_sent',NULL,'{\"npsn\": \"12345678\"}','2026-11-20 09:48:02'),(24,'usr-1790242403755','login',NULL,NULL,'2026-11-20 09:52:01'),(25,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_prabowoKOnt\", \"status\": \"approved\"}','2026-11-20 09:57:26'),(26,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\"]}','2026-11-20 09:57:26'),(27,'usr-1790242403755','login',NULL,NULL,'2026-11-20 10:12:09'),(28,'usr-1790242403755','login',NULL,NULL,'2026-11-20 10:40:23'),(29,'usr-1790242403755','school_created',NULL,'{\"name\": \"testinguntuksekolah\", \"npsn\": \"12233445\"}','2026-11-20 10:40:35'),(30,'usr-1790242403755','login',NULL,NULL,'2026-11-23 07:06:10'),(31,'usr-1790242403755','login',NULL,NULL,'2026-11-29 09:45:59'),(32,'usr-1790242403755','admin_department_created',NULL,'{\"name\": \"ujang\"}','2026-11-29 09:47:49'),(33,'usr-1790242403755','role_changed','usr-1790252152360','{\"role\": \"admin\"}','2026-11-29 09:47:59'),(34,'usr-1790242403755','app_access_changed','usr-1790252152360','{\"applicationIds\": []}','2026-11-29 09:47:59'),(35,'usr-1790242403755','admin_department_updated','usr-1790252152360','{\"department\": \"ujang\"}','2026-11-29 09:47:59'),(36,'usr-1790242403755','admin_created','081a6763-551d-4e57-9e59-27d74e180ac2','{\"department\": \"Bidang SMA\"}','2026-11-29 09:50:29'),(37,'081a6763-551d-4e57-9e59-27d74e180ac2','login',NULL,NULL,'2026-11-29 09:53:39'),(38,'081a6763-551d-4e57-9e59-27d74e180ac2','password_changed',NULL,'{\"initialAdminPasswordChange\": true}','2026-11-29 09:53:52'),(39,'usr-1790242403755','login',NULL,NULL,'2026-11-29 09:55:17'),(40,'usr-1790242403755','application_created',NULL,'{\"appId\": \"testing\", \"appName\": \"Testing\"}','2026-11-29 09:56:40'),(42,'081a6763-551d-4e57-9e59-27d74e180ac2','login',NULL,NULL,'2026-11-29 09:58:28'),(43,'081a6763-551d-4e57-9e59-27d74e180ac2','application_status_changed',NULL,'{\"appId\": \"akademink\", \"status\": \"offline\"}','2026-11-29 09:59:43'),(44,'081a6763-551d-4e57-9e59-27d74e180ac2','application_status_changed',NULL,'{\"appId\": \"akademink\", \"status\": \"available\"}','2026-11-29 09:59:48'),(45,'usr-1790242403755','login',NULL,NULL,'2026-11-29 10:00:48'),(46,'usr-1790242403755','school_updated',NULL,'{\"name\": \"sd_prabowoKOnt\", \"status\": \"approved\"}','2026-11-29 10:01:12'),(47,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\", \"testing\"]}','2026-11-29 10:01:12'),(48,'usr-1790242403755','school_updated',NULL,'{\"name\": \"testinguntuksekolah\", \"status\": \"approved\"}','2026-11-29 10:01:18'),(49,'usr-1790242403755','school_app_access_changed',NULL,'{\"applicationIds\": [\"akademink\", \"testing\"]}','2026-11-29 10:01:18'),(50,'usr-1790242403755','login',NULL,NULL,'2026-11-29 10:17:36'),(51,'usr-1790242403755','school_deleted',NULL,'{\"npsn\": \"12233445\"}','2026-11-29 10:20:52'),(52,'usr-1790242403755','school_created',NULL,'{\"name\": \"testing_bosku\", \"npsn\": \"12233445\"}','2026-11-29 10:21:49'),(53,'usr-1790242403755','school_created',NULL,'{\"name\": \"tes_dua\", \"npsn\": \"11111111\"}','2026-11-29 10:21:53');
 /*!40000 ALTER TABLE `activity_logs` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `admin_departments`
+--
+
+DROP TABLE IF EXISTS `admin_departments`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `admin_departments` (
+  `name` varchar(255) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `admin_departments`
+--
+
+LOCK TABLES `admin_departments` WRITE;
+/*!40000 ALTER TABLE `admin_departments` DISABLE KEYS */;
+INSERT INTO `admin_departments` VALUES ('Bidang SMA','2026-11-29 09:42:44'),('Bidang SMK','2026-11-29 09:42:44'),('Tata Usaha','2026-11-29 09:42:44'),('ujang','2026-11-29 09:47:49');
+/*!40000 ALTER TABLE `admin_departments` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -67,6 +91,7 @@ CREATE TABLE `applications` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  KEY `idx_applications_name` (`name`),
   CONSTRAINT `chk_applications_url` CHECK (regexp_like(`url`,_utf8mb4'^https?://'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -77,7 +102,7 @@ CREATE TABLE `applications` (
 
 LOCK TABLES `applications` WRITE;
 /*!40000 ALTER TABLE `applications` DISABLE KEYS */;
-INSERT INTO `applications` VALUES ('akademink','akademink','Administrasi','ini akan mengarah ke google','available','1.0','https://github.com/muhzawi/Portal-Disdikwilayah1/tree/refactor1/backend',NULL,'2026-09-24 13:01:51','2026-09-24 13:01:51');
+INSERT INTO `applications` VALUES ('akademink','akademink','Administrasi','ini akan mengarah ke google','available','1.0','https://github.com/muhzawi/Portal-Disdikwilayah1/tree/refactor1/backend',NULL,'2026-09-24 13:01:51','2026-11-29 09:59:48'),('testing','Testing','testing 1','testing1','available','1.0.0','https://github.com/guhhhhmedd?tab=overview&from=2026-11-01&to=2026-11-23',NULL,'2026-11-29 09:56:40','2026-11-29 09:56:40');
 /*!40000 ALTER TABLE `applications` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -107,7 +132,7 @@ CREATE TABLE `auth_sessions` (
 
 LOCK TABLES `auth_sessions` WRITE;
 /*!40000 ALTER TABLE `auth_sessions` DISABLE KEYS */;
-INSERT INTO `auth_sessions` VALUES ('75cf19a4-8347-42b2-aa00-b9445cedd834','user','usr-1790242403755','2026-11-20 17:21:50.090448','2026-11-21 17:12:09','2026-11-20 10:12:09'),('934a523b-f411-49b6-8f39-d12f945e3923','user','usr-1790242403755','2026-11-20 17:40:40.328433','2026-11-21 17:40:23','2026-11-20 10:40:23'),('d1374581-6761-4e29-84fe-7a607112f75e','user','usr-1790242403755','2026-11-20 16:18:44.324633','2026-11-21 16:12:29','2026-11-20 09:12:29');
+INSERT INTO `auth_sessions` VALUES ('63c6cd05-6647-4108-83cf-e5947105dfae','user','usr-1790242403755','2026-11-29 17:01:18.698949','2026-11-30 17:00:48','2026-11-29 10:00:48'),('75cf19a4-8347-42b2-aa00-b9445cedd834','user','usr-1790242403755','2026-11-20 17:21:50.090448','2026-11-21 17:12:09','2026-11-20 10:12:09'),('934a523b-f411-49b6-8f39-d12f945e3923','user','usr-1790242403755','2026-11-20 17:40:40.328433','2026-11-21 17:40:23','2026-11-20 10:40:23'),('ae44f71c-770a-4152-b147-651c5e6a6183','user','usr-1790242403755','2026-11-23 14:07:38.422574','2026-11-24 14:06:10','2026-11-23 07:06:10'),('d1374581-6761-4e29-84fe-7a607112f75e','user','usr-1790242403755','2026-11-20 16:18:44.324633','2026-11-21 16:12:29','2026-11-20 09:12:29');
 /*!40000 ALTER TABLE `auth_sessions` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -134,7 +159,7 @@ CREATE TABLE `login_ip_attempts` (
 
 LOCK TABLES `login_ip_attempts` WRITE;
 /*!40000 ALTER TABLE `login_ip_attempts` DISABLE KEYS */;
-INSERT INTO `login_ip_attempts` VALUES ('::1',0,'2026-11-20 17:40:23',NULL);
+INSERT INTO `login_ip_attempts` VALUES ('::1',0,'2026-11-29 17:17:36',NULL);
 /*!40000 ALTER TABLE `login_ip_attempts` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -190,7 +215,6 @@ CREATE TABLE `school_application_access` (
 
 LOCK TABLES `school_application_access` WRITE;
 /*!40000 ALTER TABLE `school_application_access` DISABLE KEYS */;
-INSERT INTO `school_application_access` VALUES ('12345678','akademink','2026-11-20 09:57:26');
 /*!40000 ALTER TABLE `school_application_access` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -272,7 +296,7 @@ CREATE TABLE `school_task_recipients` (
   `completed_at` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`task_id`,`school_npsn`),
-  KEY `idx_school_task_recipients_school_status` (`school_npsn`,`status`),
+  KEY `idx_school_task_recipient_school_status_created` (`school_npsn`,`status`,`created_at`,`task_id`),
   CONSTRAINT `fk_school_task_recipients_school` FOREIGN KEY (`school_npsn`) REFERENCES `schools` (`npsn`) ON DELETE CASCADE,
   CONSTRAINT `fk_school_task_recipients_task` FOREIGN KEY (`task_id`) REFERENCES `school_tasks` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -284,7 +308,7 @@ CREATE TABLE `school_task_recipients` (
 
 LOCK TABLES `school_task_recipients` WRITE;
 /*!40000 ALTER TABLE `school_task_recipients` DISABLE KEYS */;
-INSERT INTO `school_task_recipients` VALUES (1,'12345678','completed','2026-11-20 15:59:13','2026-11-20 08:57:33'),(2,'12345678','pending',NULL,'2026-11-20 09:01:05');
+INSERT INTO `school_task_recipients` VALUES (1,'12345678','completed','2026-11-20 15:59:13','2026-11-20 08:57:33'),(2,'12345678','pending',NULL,'2026-11-20 09:01:05'),(3,'12345678','pending',NULL,'2026-11-29 09:57:43');
 /*!40000 ALTER TABLE `school_task_recipients` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -307,12 +331,12 @@ CREATE TABLE `school_tasks` (
   `attachment_data` mediumblob,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_school_tasks_created` (`created_at`),
   KEY `fk_school_tasks_creator` (`created_by`),
   KEY `fk_school_tasks_application` (`application_id`),
+  KEY `idx_school_tasks_created_id` (`created_at`,`id`),
   CONSTRAINT `fk_school_tasks_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_school_tasks_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -321,7 +345,7 @@ CREATE TABLE `school_tasks` (
 
 LOCK TABLES `school_tasks` WRITE;
 /*!40000 ALTER TABLE `school_tasks` DISABLE KEYS */;
-INSERT INTO `school_tasks` VALUES (1,'usr-1790242403755','hey antek antek asing','saya dapat informasi','akademink','https://github.com/muhzawi/Portal-Disdikwilayah1/tree/refactor1/backend',NULL,NULL,NULL,'2026-11-20 08:57:33'),(2,'usr-1790242403755','hey ada ular di sepatu mu','menuju tak terbatas dan melampauinya','akademink','https://github.com/muhzawi/Portal-Disdikwilayah1/tree/refactor1/backend',NULL,NULL,NULL,'2026-11-20 09:01:05');
+INSERT INTO `school_tasks` VALUES (1,'usr-1790242403755','hey antek antek asing','saya dapat informasi','akademink','https://github.com/muhzawi/Portal-Disdikwilayah1/tree/refactor1/backend',NULL,NULL,NULL,'2026-11-20 08:57:33'),(2,'usr-1790242403755','hey ada ular di sepatu mu','menuju tak terbatas dan melampauinya','akademink','https://github.com/muhzawi/Portal-Disdikwilayah1/tree/refactor1/backend',NULL,NULL,NULL,'2026-11-20 09:01:05'),(3,'usr-1790242403755','anda diminta menghadap ke bapak presiden','temui saya jam 3 pagi','testing','https://github.com/guhhhhmedd?tab=overview&from=2026-11-01&to=2026-11-23',NULL,NULL,NULL,'2026-11-29 09:57:43');
 /*!40000 ALTER TABLE `school_tasks` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -338,6 +362,7 @@ CREATE TABLE `schools` (
   `password_hash` varchar(255) NOT NULL,
   `password_change_required` tinyint(1) NOT NULL DEFAULT '1',
   `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'approved',
+  `app_access_mode` enum('all','selected') NOT NULL DEFAULT 'all',
   `email` varchar(255) DEFAULT NULL,
   `phone` varchar(30) DEFAULT NULL,
   `pending_email` varchar(255) DEFAULT NULL,
@@ -346,7 +371,9 @@ CREATE TABLE `schools` (
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`npsn`),
   UNIQUE KEY `schools_email_unique` (`email`),
-  UNIQUE KEY `schools_pending_email_unique` (`pending_email`)
+  UNIQUE KEY `schools_pending_email_unique` (`pending_email`),
+  KEY `idx_schools_created_npsn` (`created_at`,`npsn`),
+  KEY `idx_schools_status_created_npsn` (`status`,`created_at`,`npsn`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -356,7 +383,7 @@ CREATE TABLE `schools` (
 
 LOCK TABLES `schools` WRITE;
 /*!40000 ALTER TABLE `schools` DISABLE KEYS */;
-INSERT INTO `schools` VALUES ('12233445','testinguntuksekolah','$2a$10$VWYF7BtCUwJ/Pc.qDsRcLuTnc00.pZgCndSLRJH77c1v/6G/N5os6',1,'approved','teguharif5505@gmail.com','0812345678',NULL,NULL,'2026-11-20 10:40:35','2026-11-20 10:40:35'),('12345678','sd_prabowoKOnt','$2a$10$npZHuMcEnEQd2hQphqzrMeqWlmikyjqJ7O/jwmxMNi3wuvZMZMQ62',0,'approved','teguh.5233151037@mhs.unimed.ac.id',NULL,NULL,'2026-11-15 15:46:07','2026-11-15 08:41:19','2026-11-20 09:50:52');
+INSERT INTO `schools` VALUES ('11111111','tes_dua','$2a$10$7lbs.ZjAdMT9zK9GVezeM.i8AqmSWKddbHHUqiuX3p.aQpn2/1k6S',1,'approved','all','teguharif550@gmail.com','0123456544',NULL,NULL,'2026-11-29 10:21:53','2026-11-29 10:21:53'),('12233445','testing_bosku','$2a$10$spt1DqDXe/48XfPfcjbXBOi9J/sHnxOcvG9/eT1g9AvtbWxKF5Zn.',1,'approved','all','teguharif5505@gmail.com','0812345678',NULL,NULL,'2026-11-29 10:21:48','2026-11-29 10:21:48'),('12345678','sd_prabowoKOnt','$2a$10$npZHuMcEnEQd2hQphqzrMeqWlmikyjqJ7O/jwmxMNi3wuvZMZMQ62',0,'approved','all','teguh.5233151037@mhs.unimed.ac.id',NULL,NULL,'2026-11-15 15:46:07','2026-11-15 08:41:19','2026-11-20 09:50:52');
 /*!40000 ALTER TABLE `schools` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -401,12 +428,15 @@ CREATE TABLE `users` (
   `institution` varchar(255) NOT NULL DEFAULT '',
   `nip` varchar(50) NOT NULL DEFAULT '',
   `password` varchar(255) NOT NULL,
+  `password_change_required` tinyint(1) NOT NULL DEFAULT '0',
   `role` enum('superadmin','admin','staff') NOT NULL DEFAULT 'staff',
   `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`)
+  UNIQUE KEY `email` (`email`),
+  KEY `idx_users_created_id` (`created_at`,`id`),
+  KEY `idx_users_status_created_id` (`status`,`created_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -416,7 +446,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES ('usr-1790240617522','teguhtes','tesguh@gogo.com','','','$2a$10$lWe21Ib82OhNuNXawdqzCudxRZI/YdPFR5DEqxLc6TDk35Dvd1npK','staff','pending','2026-09-24 09:03:37','2026-09-24 09:17:56'),('usr-1790242225652','hidupJokowi','tes@gmail.go','','','$2a$10$iMTQ/LMNMNrX6eThskn0WulZoFfPu35u53fnA6dBGJg5G.rMWGJF2','staff','pending','2026-09-24 09:30:25','2026-09-24 09:30:25'),('usr-1790242403755','superadmin','superduper@admin.id','','','$2a$10$oag2W82c8FWuDDfaLISai.5tb93R7sJdBsyVyoxyVvRGHxH64QkzS','superadmin','approved','2026-09-24 09:33:23','2026-11-15 08:32:20'),('usr-1790252152360','tes','tesku@gmail.com','','','$2a$10$5mEZelfZQ2JkWlPKJ7oxjOWCI1Q5cp2T8MjlrxzzVguG4Ee5H.0cC','staff','approved','2026-09-24 12:15:52','2026-09-24 12:43:11');
+INSERT INTO `users` VALUES ('081a6763-551d-4e57-9e59-27d74e180ac2','pragos','teguharif5505@gmail.com','Bidang SMA','','$2a$10$ihDW7jrCS6RQ3UKd7F5ouuey8vMgSPHZBL/3s0rUo1wN8I.lMe0nq',0,'admin','approved','2026-11-29 09:50:29','2026-11-29 09:53:52'),('usr-1790240617522','teguhtes','tesguh@gogo.com','','','$2a$10$lWe21Ib82OhNuNXawdqzCudxRZI/YdPFR5DEqxLc6TDk35Dvd1npK',0,'staff','pending','2026-09-24 09:03:37','2026-09-24 09:17:56'),('usr-1790242225652','hidupJokowi','tes@gmail.go','','','$2a$10$iMTQ/LMNMNrX6eThskn0WulZoFfPu35u53fnA6dBGJg5G.rMWGJF2',0,'staff','pending','2026-09-24 09:30:25','2026-09-24 09:30:25'),('usr-1790242403755','superadmin','superduper@admin.id','','','$2a$10$oag2W82c8FWuDDfaLISai.5tb93R7sJdBsyVyoxyVvRGHxH64QkzS',0,'superadmin','approved','2026-09-24 09:33:23','2026-11-15 08:32:20'),('usr-1790252152360','tes','tesku@gmail.com','ujang','','$2a$10$5mEZelfZQ2JkWlPKJ7oxjOWCI1Q5cp2T8MjlrxzzVguG4Ee5H.0cC',0,'admin','approved','2026-09-24 12:15:52','2026-11-29 09:47:59');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -429,4 +459,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-20 17:44:51
+-- Dump completed on 2026-11-29 17:56:00

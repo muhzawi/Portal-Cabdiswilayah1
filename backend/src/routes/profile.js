@@ -66,6 +66,9 @@ router.patch("/", async (req, res, next) => {
     if (institution.length > 255 || nip.length > 50) {
       return res.status(400).json({ error: "Asal instansi atau NIP terlalu panjang." });
     }
+    if (req.user.role === "admin" && institution !== (req.user.institution || "")) {
+      return res.status(403).json({ error: "Bagian admin hanya dapat diubah oleh Super Admin." });
+    }
 
     const [existing] = await db.query(
       "SELECT id FROM users WHERE email = ? AND id <> ?",

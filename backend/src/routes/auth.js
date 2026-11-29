@@ -627,7 +627,13 @@ router.post("/login", async (req, res, next) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const [rows] = await db.query("SELECT * FROM users WHERE email = ?", [cleanEmail]);
+    const [rows] = await db.query(
+      `SELECT id, full_name, email, institution, nip, password, role, status,
+              password_change_required
+       FROM users
+       WHERE email = ?`,
+      [cleanEmail],
+    );
     const user = rows[0];
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
@@ -678,6 +684,7 @@ router.post("/login", async (req, res, next) => {
         status: user.status,
         institution: user.institution || "",
         nip: user.nip || "",
+        passwordChangeRequired: Boolean(user.password_change_required),
       },
     });
   } catch (error) {
@@ -759,6 +766,58 @@ router.post("/reset-password", requireAuth, async (req, res, next) => {
     res.json({ message: "Password berhasil diperbarui." });
   } catch (error) {
     next(error);
+  }
+});
+
+router.post("/admin/change-password", requireAuth, async (req, res, next) => {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ error: "Endpoint ini hanya untuk akun admin." });
+  }
+  const { newPassword, confirmPassword } = req.body;
+  if (
+    typeof newPassword !== "string"
+    || newPassword.length < 8
+    || Buffer.byteLength(newPassword, "utf8") > 72
+  ) {
+    return res.status(400).json({ error: "Password baru harus berisi 8-72 byte." });
+  }
+  if (confirmPassword !== newPassword) {
+    return res.status(400).json({ error: "Konfirmasi password tidak cocok." });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [users] = await connection.query(
+      "SELECT password_change_required FROM users WHERE id = ? FOR UPDATE",
+      [req.user.id],
+    );
+    if (!users[0] || !users[0].password_change_required) {
+      await connection.rollback();
+      return res.status(409).json({ error: "Akun ini tidak memerlukan penggantian password pertama." });
+    }
+
+    await connection.query(
+      "UPDATE users SET password = ?, password_change_required = 0, updated_at = NOW() WHERE id = ?",
+      [passwordHash, req.user.id],
+    );
+    await connection.query(
+      "DELETE FROM auth_sessions WHERE subject_type = 'user' AND subject_id = ? AND id <> ?",
+      [req.user.id, req.authSessionId],
+    );
+    await connection.commit();
+    await writeAuditLog({
+      actorId: req.user.id,
+      action: "password_changed",
+      details: { initialAdminPasswordChange: true },
+    });
+    res.json({ message: "Password berhasil diganti. Anda dapat menggunakan portal." });
+  } catch (error) {
+    await connection.rollback();
+    next(error);
+  } finally {
+    connection.release();
   }
 });
 

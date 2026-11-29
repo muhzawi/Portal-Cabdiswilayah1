@@ -7,6 +7,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import SchoolVerify from "./pages/SchoolVerify";
 import SchoolPasswordChange from "./pages/SchoolPasswordChange";
+import AdminPasswordChange from "./pages/AdminPasswordChange";
 import Register from "./pages/Register";
 import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
@@ -23,12 +24,21 @@ function ProtectedApp() {
   const { user } = useApp();
   const location = useLocation();
   const isSchoolPasswordChangePath = location.pathname === "/school/change-password";
+  const isAdminPasswordChangePath = location.pathname === "/admin/change-password";
   if (user?.type === "school" && user.passwordChangeRequired) {
     return isSchoolPasswordChangePath
       ? <div className="app"><SchoolPasswordChange /></div>
       : <Navigate to="/school/change-password" replace />;
   }
   if (user?.type === "school" && !user.passwordChangeRequired && isSchoolPasswordChangePath) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  if (user?.role === "admin" && user.passwordChangeRequired) {
+    return isAdminPasswordChangePath
+      ? <div className="app"><AdminPasswordChange /></div>
+      : <Navigate to="/admin/change-password" replace />;
+  }
+  if (user?.role === "admin" && !user.passwordChangeRequired && isAdminPasswordChangePath) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -42,9 +52,15 @@ function ProtectedApp() {
           <Route path="/profile" element={<Profile />} />
           <Route path="profile/edit" element={<EditProfile />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/activity-logs" element={<ActivityLogs />} />
-          <Route path="/tasks" element={<SchoolTasks />} />
-          <Route path="/tasks/:id" element={<SchoolTasks />} />
+          {user?.role === "super_user" ? (
+            <Route path="/activity-logs" element={<ActivityLogs />} />
+          ) : null}
+          {user?.role === "super_user" || user?.role === "school_user" ? (
+            <Route path="/tasks" element={<SchoolTasks />} />
+          ) : null}
+          {user?.role === "super_user" || user?.role === "school_user" ? (
+            <Route path="/tasks/:id" element={<SchoolTasks />} />
+          ) : null}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </DashboardLayout>

@@ -5,6 +5,7 @@ import db from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { writeAuditLog } from "../audit.js";
 import { isSmtpConfigured, sendSchoolTemporaryPasswordEmail } from "../email.js";
+import { encodeCursor, parsePagination } from "../pagination.js";
 
 const router = Router();
 
@@ -14,13 +15,74 @@ function generateTemporaryPassword() {
   return randomBytes(16).toString("hex");
 }
 
-router.get("/", async (_req, res, next) => {
+router.get("/", async (req, res, next) => {
+  let pagination;
+  try {
+    pagination = parsePagination(
+      req.query,
+      (cursor) => cursor.createdAt !== null && /^\d{8}$/.test(cursor.id),
+    );
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const status = typeof req.query.status === "string" ? req.query.status : "";
+  if (query.length > 100) {
+    return res.status(400).json({ error: "Kata pencarian maksimal 100 karakter." });
+  }
+  if (status && !["pending", "approved", "rejected"].includes(status)) {
+    return res.status(400).json({ error: "Filter status sekolah tidak valid." });
+  }
+
+  const conditions = [];
+  const values = [];
+  if (query) {
+    const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+    conditions.push("(name LIKE ? OR npsn LIKE ?)");
+    values.push(pattern, pattern);
+  }
+  if (status) {
+    conditions.push("status = ?");
+    values.push(status);
+  }
+  if (pagination.cursor) {
+    conditions.push("(created_at < ? OR (created_at = ? AND npsn < ?))");
+    values.push(
+      pagination.cursor.createdAt,
+      pagination.cursor.createdAt,
+      pagination.cursor.id,
+    );
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   try {
     const [schools] = await db.query(
-      "SELECT npsn, name, email, phone, password_change_required, email_verified_at, status, created_at, updated_at FROM schools ORDER BY created_at DESC",
+      `SELECT npsn, name, email, phone, password_change_required, email_verified_at,
+              status, app_access_mode, created_at, updated_at,
+              DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s.%f') AS cursor_created_at
+       FROM schools
+       ${whereClause}
+       ORDER BY created_at DESC, npsn DESC
+       LIMIT ?`,
+      [...values, pagination.limit + 1],
     );
-    const [accessRows] = await db.query(
-      "SELECT school_npsn, application_id FROM school_application_access",
+    const hasMore = schools.length > pagination.limit;
+    const pageSchools = hasMore ? schools.slice(0, pagination.limit) : schools;
+    const nextCursor = hasMore
+      ? encodeCursor({
+        createdAt: pageSchools[pageSchools.length - 1].cursor_created_at,
+        id: pageSchools[pageSchools.length - 1].npsn,
+      })
+      : null;
+    const [accessRows] = pageSchools.length > 0
+      ? await db.query(
+        "SELECT school_npsn, application_id FROM school_application_access WHERE school_npsn IN (?)",
+        [pageSchools.map((school) => school.npsn)],
+      )
+      : [[]];
+    const [statusCounts] = await db.query(
+      "SELECT status, COUNT(*) AS total FROM schools GROUP BY status",
     );
     const accessMap = new Map();
     for (const row of accessRows) {
@@ -30,11 +92,16 @@ router.get("/", async (_req, res, next) => {
     }
 
     res.json({
-      schools: schools.map(({ email_verified_at, ...school }) => ({
+      schools: pageSchools.map(({ email_verified_at, cursor_created_at, ...school }) => ({
         ...school,
         email_verified: Boolean(email_verified_at),
         app_access: accessMap.get(school.npsn) || [],
       })),
+      nextCursor,
+      stats: statusCounts.reduce((stats, row) => {
+        stats[row.status] = Number(row.total);
+        return stats;
+      }, { pending: 0, approved: 0, rejected: 0 }),
     });
   } catch (error) {
     next(error);
@@ -71,7 +138,6 @@ router.post("/", async (req, res, next) => {
   }
 
   const connection = await db.getConnection();
-  let educationApps;
   const temporaryPassword = generateTemporaryPassword();
   try {
     await connection.beginTransaction();
@@ -98,15 +164,6 @@ router.post("/", async (req, res, next) => {
       "INSERT INTO schools (npsn, name, password_hash, password_change_required, status, email, phone) VALUES (?, ?, ?, 1, 'approved', ?, ?)",
       [npsn, name, passwordHash, email, phone],
     );
-    [educationApps] = await connection.query(
-      "SELECT id FROM applications WHERE LOWER(category) = 'pendidikan'",
-    );
-    if (educationApps.length > 0) {
-      await connection.query(
-        "INSERT INTO school_application_access (school_npsn, application_id) VALUES ?",
-        [educationApps.map(({ id }) => [npsn, id])],
-      );
-    }
     await connection.commit();
 
     await writeAuditLog({
@@ -142,7 +199,8 @@ router.post("/", async (req, res, next) => {
         phone,
         password_change_required: true,
         status: "approved",
-        app_access: educationApps.map(({ id }) => id),
+        app_access_mode: "all",
+        app_access: [],
       },
     });
   } catch (error) {
@@ -348,13 +406,15 @@ router.delete("/:npsn", async (req, res, next) => {
 
 router.put("/:npsn/app-access", async (req, res, next) => {
   const { npsn } = req.params;
-  const { applicationIds } = req.body;
+  const mode = req.body.mode === undefined ? "selected" : req.body.mode;
+  const applicationIds = req.body.applicationIds === undefined ? [] : req.body.applicationIds;
   if (
     !/^\d{8}$/.test(npsn) ||
+    !["all", "selected"].includes(mode) ||
     !Array.isArray(applicationIds) ||
     applicationIds.some((id) => typeof id !== "string")
   ) {
-    return res.status(400).json({ error: "applicationIds harus berupa array string." });
+    return res.status(400).json({ error: "Mode atau daftar aplikasi tidak valid." });
   }
 
   const uniqueIds = [...new Set(applicationIds)];
@@ -369,7 +429,7 @@ router.put("/:npsn/app-access", async (req, res, next) => {
       await connection.rollback();
       return res.status(404).json({ error: "Sekolah tidak ditemukan." });
     }
-    if (uniqueIds.length > 0) {
+    if (mode === "selected" && uniqueIds.length > 0) {
       const [apps] = await connection.query(
         "SELECT id FROM applications WHERE id IN (?)",
         [uniqueIds],
@@ -383,7 +443,11 @@ router.put("/:npsn/app-access", async (req, res, next) => {
       "DELETE FROM school_application_access WHERE school_npsn = ?",
       [npsn],
     );
-    if (uniqueIds.length > 0) {
+    await connection.query(
+      "UPDATE schools SET app_access_mode = ? WHERE npsn = ?",
+      [mode, npsn],
+    );
+    if (mode === "selected" && uniqueIds.length > 0) {
       await connection.query(
         "INSERT INTO school_application_access (school_npsn, application_id) VALUES ?",
         [uniqueIds.map((id) => [npsn, id])],
@@ -394,9 +458,9 @@ router.put("/:npsn/app-access", async (req, res, next) => {
     await writeAuditLog({
       actorId: req.user.id,
       action: "school_app_access_changed",
-      details: { applicationIds: uniqueIds },
+      details: { mode, applicationIds: mode === "selected" ? uniqueIds : [] },
     });
-    res.json({ npsn, applicationIds: uniqueIds });
+    res.json({ npsn, mode, applicationIds: mode === "selected" ? uniqueIds : [] });
   } catch (error) {
     await connection.rollback();
     next(error);

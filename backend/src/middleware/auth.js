@@ -8,6 +8,12 @@ const allowedDuringSchoolPasswordChange = new Set([
   "/auth/logout",
   "/api/auth/logout",
 ]);
+const allowedDuringAdminPasswordChange = new Set([
+  "/auth/admin/change-password",
+  "/api/auth/admin/change-password",
+  "/auth/logout",
+  "/api/auth/logout",
+]);
 
 export const requireAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -78,13 +84,24 @@ export const requireAuth = async (req, res, next) => {
     }
 
     const [rows] = await db.query(
-      "SELECT id, full_name, email, role, status, institution, nip FROM users WHERE id = ?",
+      "SELECT id, full_name, email, role, status, institution, nip, password_change_required FROM users WHERE id = ?",
       [decoded.id],
     );
     if (rows.length === 0) {
       return res.status(401).json({ error: "Pengguna tidak ditemukan." });
     }
     req.user = { ...decoded, ...rows[0] };
+    req.user.passwordChangeRequired = Boolean(rows[0].password_change_required);
+    if (
+      req.user.role === "admin"
+      && req.user.passwordChangeRequired
+      && !allowedDuringAdminPasswordChange.has(req.originalUrl.split("?")[0])
+    ) {
+      return res.status(403).json({
+        error: "Ganti password sementara Anda sebelum menggunakan portal.",
+        passwordChangeRequired: true,
+      });
+    }
     next();
   } catch (error) {
     next(error);
@@ -116,17 +133,24 @@ export const requireApplicationAccess = async (req, res, next) => {
         });
       }
       const [rows] = await db.query(
-        "SELECT application_id FROM school_application_access WHERE school_npsn = ? AND application_id = ?",
-        [req.user.npsn, req.params.id],
+        `SELECT s.app_access_mode, saa.application_id
+         FROM schools s
+         LEFT JOIN school_application_access saa
+           ON saa.school_npsn = s.npsn AND saa.application_id = ?
+         WHERE s.npsn = ?`,
+        [req.params.id, req.user.npsn],
       );
-      if (rows.length === 0) {
+      if (
+        rows.length === 0
+        || (rows[0].app_access_mode !== "all" && !rows[0].application_id)
+      ) {
         return res.status(403).json({ error: "Sekolah Anda tidak memiliki akses ke aplikasi ini." });
       }
       return next();
     }
 
     const [rows] = await db.query(
-      "SELECT * FROM user_application_access WHERE user_id = ? AND application_id = ?",
+      "SELECT 1 FROM user_application_access WHERE user_id = ? AND application_id = ?",
       [req.user.id, req.params.id]
     );
     if (rows.length === 0) {

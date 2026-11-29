@@ -1592,6 +1592,164 @@ em {
   min-height: 44px;
 }
 
+.admin-management-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.admin-management-toolbar h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.admin-management-toolbar p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.admin-account-modal {
+  width: min(520px, 100%);
+  padding: 24px;
+}
+
+.admin-account-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--green-700);
+}
+
+.admin-account-heading h3 {
+  margin: 0;
+  color: var(--ink);
+}
+
+.admin-account-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.admin-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.admin-account-form input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+
+.admin-department-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-department-picker > label {
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.admin-department-picker select,
+.admin-department-add input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+
+.admin-department-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-department-add input {
+  flex: 1;
+}
+
+.admin-department-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--red-700, #b42318);
+  font-size: 0.78rem;
+}
+
+.admin-department-error button {
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-account-note,
+.admin-role-permission-note {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid rgba(34, 197, 94, 0.2);
+  border-radius: 8px;
+  color: var(--ink);
+  background: rgba(34, 197, 94, 0.07);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.admin-account-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.app-admin-status-select {
+  max-width: 100px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 0.72rem;
+}
+
+.app-admin-status-select:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .school-onboarding-wrap {
   width: min(100%, 760px);
   margin: clamp(20px, 5vh, 52px) auto;
@@ -2120,6 +2278,18 @@ em {
     flex-direction: column;
   }
 
+  .admin-management-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .admin-management-toolbar .btn-save-changes,
+  .admin-account-footer > button {
+    width: 100%;
+    justify-content: center;
+  }
+
   .school-add-button {
     width: 100%;
   }
@@ -2497,6 +2667,92 @@ em {
   border: 0;
   padding: 9px 0;
   background: transparent;
+}
+
+.global-search {
+  position: relative;
+  z-index: 40;
+  min-width: 0;
+}
+
+.global-search-results {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 80;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(65vh, 460px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 14px 36px rgba(20, 40, 30, 0.18);
+}
+
+.global-search-group + .global-search-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.global-search-group h2 {
+  margin: 4px 8px 5px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.global-search-result {
+  display: flex;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.global-search-result:hover,
+.global-search-result.is-active {
+  background: var(--green-100);
+}
+
+.global-search-result-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.global-search-result-copy strong,
+.global-search-result-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.global-search-result-copy strong {
+  font-size: 0.82rem;
+}
+
+.global-search-result-copy span,
+.global-search-message {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.global-search-message {
+  padding: 14px 12px;
+}
+
+.global-search-message.is-error {
+  color: var(--red-700, #b42318);
 }
 
 .header-actions {
@@ -4057,6 +4313,10 @@ em {
     flex: 1;
   }
 
+  .global-search-results {
+    width: min(440px, calc(100vw - 80px));
+  }
+
   .header-actions {
     gap: 6px;
   }
@@ -4581,6 +4841,12 @@ em {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+}
+
+.app-access-mode-note {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 .app-selection-actions {
@@ -5715,4 +5981,9 @@ em {
   font-weight: 500;
   color: #334155;
   white-space: nowrap;
-}
+}
+.pagination-footer {
+  display: flex;
+  justify-content: center;
+  padding: 18px 12px;
+}

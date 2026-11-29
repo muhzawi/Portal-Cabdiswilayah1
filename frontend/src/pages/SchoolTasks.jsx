@@ -16,6 +16,7 @@ import Button from "../components/ui/Button";
 import api from "../api";
 
 const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+const LIST_PAGE_SIZE = 50;
 const allowedAttachmentTypes = {
   ".pdf": "application/pdf",
   ".txt": "text/plain",
@@ -47,6 +48,8 @@ function SchoolTasks() {
   const isSchool = user?.type === "school";
   const isSuperUser = ["super_user", "superadmin"].includes(user?.role);
   const [tasks, setTasks] = useState([]);
+  const [tasksCursor, setTasksCursor] = useState(null);
+  const [isLoadingMoreTasks, setIsLoadingMoreTasks] = useState(false);
   const [task, setTask] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -68,6 +71,7 @@ function SchoolTasks() {
       .then((response) => {
         if (active) {
           setTasks(response.data.tasks || []);
+          setTasksCursor(response.data.nextCursor || null);
           setError("");
         }
       })
@@ -168,10 +172,28 @@ function SchoolTasks() {
       if (fileInput) fileInput.value = "";
       const tasksResponse = await api.get("/api/school-tasks");
       setTasks(tasksResponse.data.tasks || []);
+      setTasksCursor(tasksResponse.data.nextCursor || null);
     } catch (requestError) {
       setFormError(requestError.response?.data?.error || "Gagal mengirim tugas.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleLoadMoreTasks = async () => {
+    if (!tasksCursor || isLoadingMoreTasks) return;
+    setIsLoadingMoreTasks(true);
+    setError("");
+    try {
+      const response = await api.get("/api/school-tasks", {
+        params: { limit: LIST_PAGE_SIZE, cursor: tasksCursor },
+      });
+      setTasks((current) => [...current, ...(response.data.tasks || [])]);
+      setTasksCursor(response.data.nextCursor || null);
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Gagal memuat tugas berikutnya.");
+    } finally {
+      setIsLoadingMoreTasks(false);
     }
   };
 
@@ -401,6 +423,18 @@ function SchoolTasks() {
                 </Link>
               );
             })}
+            {tasksCursor && (
+              <div className="pagination-footer">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isLoadingMoreTasks}
+                  onClick={handleLoadMoreTasks}
+                >
+                  {isLoadingMoreTasks ? "Memuat..." : "Muat lebih banyak"}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </section>

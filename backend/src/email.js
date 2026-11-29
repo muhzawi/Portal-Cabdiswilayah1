@@ -126,3 +126,42 @@ export async function sendSchoolTemporaryPasswordEmail({
     ].join("\n"),
   });
 }
+
+export async function sendAdminTemporaryPasswordEmail({
+  to,
+  fullName,
+  department,
+  password,
+  loginUrl,
+  isReset = false,
+}) {
+  if (!isSmtpConfigured()) {
+    throw new Error("SMTP belum dikonfigurasi.");
+  }
+
+  const transporter = createSmtpTransport();
+
+  await transporter.sendMail({
+    from: smtpFrom,
+    to,
+    subject: isReset
+      ? "Password sementara akun admin Portal Cabdiswilayah I"
+      : "Akun admin Portal Cabdiswilayah I telah dibuat",
+    text: [
+      `Halo ${fullName || "Admin Portal"},`,
+      "",
+      isReset
+        ? "Superadmin telah mengatur ulang password akun admin Anda."
+        : "Akun admin Portal Cabdiswilayah I telah dibuat oleh superadmin.",
+      ...(department ? [`Bagian: ${department}`] : []),
+      "",
+      `Password sementara: ${password}`,
+      "",
+      ...(loginUrl ? [`Masuk melalui: ${loginUrl}`, ""] : []),
+      "Setelah login, Anda wajib membuat password baru sebelum menggunakan portal.",
+      "Jangan bagikan password sementara ini. Setelah password baru dibuat, hapus email ini.",
+      "",
+      "Jika Anda tidak mengharapkan email ini, hubungi superadmin.",
+    ].join("\n"),
+  });
+}

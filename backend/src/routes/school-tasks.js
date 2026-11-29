@@ -2,6 +2,7 @@ import { Router } from "express";
 import db from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { writeAuditLog } from "../audit.js";
+import { encodeCursor, parsePagination } from "../pagination.js";
 
 const router = Router();
 const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
@@ -74,22 +75,76 @@ function normalizeHttpUrl(value) {
 router.use(requireAuth);
 
 router.get("/", async (req, res, next) => {
+  let pagination;
+  try {
+    pagination = parsePagination(req.query, (cursor) => (
+      /^\d{1,20}$/.test(cursor.id)
+      && cursor.createdAt !== null
+      && (cursor.pending === undefined || typeof cursor.pending === "boolean")
+    ));
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
   try {
     if (req.user?.type === "school") {
-      const [tasks] = await db.query(
-        `SELECT t.id, t.title, t.description, t.target_url, t.attachment_name,
-                t.created_at, a.name AS application_name,
-                r.status, r.completed_at
-         FROM school_task_recipients r
-         INNER JOIN school_tasks t ON t.id = r.task_id
-         LEFT JOIN applications a ON a.id = t.application_id
-         WHERE r.school_npsn = ?
-         ORDER BY (r.status = 'pending') DESC, t.created_at DESC`,
-        [req.user.npsn],
-      );
+      if (pagination.cursor && typeof pagination.cursor.pending !== "boolean") {
+        return res.status(400).json({ error: "Cursor pagination tidak valid." });
+      }
+
+      const cursorCondition = pagination.cursor
+        ? `AND (
+             CASE WHEN r.status = 'pending' THEN 1 ELSE 0 END < ?
+             OR (
+               CASE WHEN r.status = 'pending' THEN 1 ELSE 0 END = ?
+               AND (t.created_at < ? OR (t.created_at = ? AND t.id < ?))
+             )
+           )`
+        : "";
+      const cursorValues = pagination.cursor
+        ? [
+          Number(pagination.cursor.pending),
+          Number(pagination.cursor.pending),
+          pagination.cursor.createdAt,
+          pagination.cursor.createdAt,
+          pagination.cursor.id,
+        ]
+        : [];
+      const [[tasks], [pendingRows]] = await Promise.all([
+        db.query(
+          `SELECT t.id, t.title, t.description, t.target_url, t.attachment_name,
+                  t.created_at, a.name AS application_name,
+                  r.status, r.completed_at,
+                  DATE_FORMAT(t.created_at, '%Y-%m-%d %H:%i:%s.%f') AS cursor_created_at,
+                  (r.status = 'pending') AS cursor_pending
+           FROM school_task_recipients r
+           INNER JOIN school_tasks t ON t.id = r.task_id
+           LEFT JOIN applications a ON a.id = t.application_id
+           WHERE r.school_npsn = ?
+             ${cursorCondition}
+           ORDER BY (r.status = 'pending') DESC, t.created_at DESC, t.id DESC
+           LIMIT ?`,
+          [req.user.npsn, ...cursorValues, pagination.limit + 1],
+        ),
+        db.query(
+          "SELECT COUNT(*) AS total FROM school_task_recipients WHERE school_npsn = ? AND status = 'pending'",
+          [req.user.npsn],
+        ),
+      ]);
+      const hasMore = tasks.length > pagination.limit;
+      const pageTasks = hasMore ? tasks.slice(0, pagination.limit) : tasks;
+      const lastTask = pageTasks[pageTasks.length - 1];
+      const nextCursor = hasMore
+        ? encodeCursor({
+          createdAt: lastTask.cursor_created_at,
+          id: String(lastTask.id),
+          pending: Boolean(lastTask.cursor_pending),
+        })
+        : null;
       return res.json({
-        tasks,
-        pendingCount: tasks.filter((task) => task.status === "pending").length,
+        tasks: pageTasks.map(({ cursor_created_at, cursor_pending, ...task }) => task),
+        nextCursor,
+        pendingCount: Number(pendingRows[0]?.total || 0),
       });
     }
 
@@ -97,18 +152,45 @@ router.get("/", async (req, res, next) => {
       return res.status(403).json({ error: "Akses ditolak." });
     }
 
+    const cursorCondition = pagination.cursor
+      ? "WHERE (created_at < ? OR (created_at = ? AND id < ?))"
+      : "";
+    const cursorValues = pagination.cursor
+      ? [pagination.cursor.createdAt, pagination.cursor.createdAt, pagination.cursor.id]
+      : [];
     const [tasks] = await db.query(
       `SELECT t.id, t.title, t.description, t.target_url, t.attachment_name,
               t.created_at, a.name AS application_name,
+              DATE_FORMAT(t.created_at, '%Y-%m-%d %H:%i:%s.%f') AS cursor_created_at,
               COUNT(r.school_npsn) AS recipient_count,
               COALESCE(SUM(r.status = 'completed'), 0) AS completed_count
-       FROM school_tasks t
+       FROM (
+         SELECT id, created_at
+         FROM school_tasks
+         ${cursorCondition}
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?
+       ) page
+       INNER JOIN school_tasks t ON t.id = page.id
        LEFT JOIN applications a ON a.id = t.application_id
        LEFT JOIN school_task_recipients r ON r.task_id = t.id
        GROUP BY t.id
-       ORDER BY t.created_at DESC`,
+       ORDER BY t.created_at DESC, t.id DESC`,
+      [...cursorValues, pagination.limit + 1],
     );
-    res.json({ tasks });
+    const hasMore = tasks.length > pagination.limit;
+    const pageTasks = hasMore ? tasks.slice(0, pagination.limit) : tasks;
+    const lastTask = pageTasks[pageTasks.length - 1];
+    const nextCursor = hasMore
+      ? encodeCursor({
+        createdAt: lastTask.cursor_created_at,
+        id: String(lastTask.id),
+      })
+      : null;
+    res.json({
+      tasks: pageTasks.map(({ cursor_created_at, ...task }) => task),
+      nextCursor,
+    });
   } catch (error) {
     next(error);
   }
