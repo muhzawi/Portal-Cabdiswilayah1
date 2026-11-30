@@ -75,6 +75,53 @@ router.post("/admin-departments", async (req, res, next) => {
   }
 });
 
+router.delete("/admin-departments/:name", async (req, res, next) => {
+  const name = req.params.name.trim();
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [departments] = await connection.query(
+      "SELECT name FROM admin_departments WHERE name = ? FOR UPDATE",
+      [name],
+    );
+    if (departments.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ error: "Divisi tidak ditemukan." });
+    }
+
+    const [updatedAdmins] = await connection.query(
+      "UPDATE users SET institution = '', updated_at = NOW() WHERE role = 'admin' AND institution = ?",
+      [name],
+    );
+    await connection.query("DELETE FROM admin_departments WHERE name = ?", [name]);
+    await connection.commit();
+    transactionStarted = false;
+
+    await writeAuditLog({
+      actorId: req.user.id,
+      action: "admin_department_deleted",
+      details: { name, affectedAdmins: updatedAdmins.affectedRows },
+    });
+
+    res.json({
+      message: `Divisi berhasil dihapus. Bagian dikosongkan pada ${updatedAdmins.affectedRows} akun admin.`,
+      affectedAdmins: updatedAdmins.affectedRows,
+    });
+  } catch (error) {
+    if (transactionStarted) {
+      await connection.rollback();
+    }
+    next(error);
+  } finally {
+    connection.release();
+  }
+});
+
 router.post("/admins", async (req, res, next) => {
   const fullName = typeof req.body.fullName === "string" ? req.body.fullName.trim() : "";
   const email = typeof req.body.email === "string"

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
-import { Plus, X } from "../material-icons";
+import { Plus, Trash2, X } from "../material-icons";
 import api from "../api";
 
 const ADD_DEPARTMENT_OPTION = "__add_department__";
@@ -17,7 +17,10 @@ export default function AdminDepartmentSelect({
   const [previousDepartment, setPreviousDepartment] = useState("");
   const [newDepartment, setNewDepartment] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isManaging, setIsManaging] = useState(false);
+  const [deletingDepartment, setDeletingDepartment] = useState("");
 
   const loadDepartments = useCallback(async (showLoading = false) => {
     if (showLoading) {
@@ -60,6 +63,7 @@ export default function AdminDepartmentSelect({
       onChange("");
       setNewDepartment("");
       setSaveError("");
+      setSaveMessage("");
       setIsAdding(true);
       return;
     }
@@ -75,6 +79,7 @@ export default function AdminDepartmentSelect({
 
     setIsSaving(true);
     setSaveError("");
+    setSaveMessage("");
     try {
       const { data } = await api.post("/api/users/admin-departments", { name });
       setDepartments((current) => [...current, data.department].sort((a, b) => a.localeCompare(b)));
@@ -95,7 +100,34 @@ export default function AdminDepartmentSelect({
     setIsAdding(false);
     setNewDepartment("");
     setSaveError("");
+    setSaveMessage("");
     onChange(previousDepartment);
+  };
+
+  const handleDeleteDepartment = async (department) => {
+    if (!window.confirm(
+      `Hapus divisi "${department}"? Bagian akun admin yang memakai divisi ini akan dikosongkan.`,
+    )) {
+      return;
+    }
+
+    setDeletingDepartment(department);
+    setSaveError("");
+    setSaveMessage("");
+    try {
+      const { data } = await api.delete(
+        `/api/users/admin-departments/${encodeURIComponent(department)}`,
+      );
+      setDepartments((current) => current.filter((item) => item !== department));
+      if (value === department) {
+        onChange("");
+      }
+      setSaveMessage(data.message);
+    } catch (error) {
+      setSaveError(error.response?.data?.error || "Gagal menghapus divisi.");
+    } finally {
+      setDeletingDepartment("");
+    }
   };
 
   return (
@@ -127,6 +159,37 @@ export default function AdminDepartmentSelect({
             Coba lagi
           </button>
         </div>
+      )}
+
+      <button
+        type="button"
+        className="admin-department-manage-toggle"
+        onClick={() => setIsManaging((current) => !current)}
+        disabled={disabled || isLoading || departments.length === 0}
+        aria-expanded={isManaging}
+      >
+        {isManaging ? "Sembunyikan daftar divisi" : "Kelola / hapus divisi"}
+      </button>
+
+      {isManaging && departments.length > 0 && (
+        <ul className="admin-department-list" aria-label="Daftar divisi">
+          {departments.map((department) => (
+            <li key={department}>
+              <span>{department}</span>
+              <button
+                type="button"
+                className="admin-department-delete"
+                onClick={() => handleDeleteDepartment(department)}
+                disabled={disabled || Boolean(deletingDepartment)}
+                aria-label={`Hapus divisi ${department}`}
+                title={`Hapus divisi ${department}`}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                {deletingDepartment === department ? "Menghapus..." : "Hapus"}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
 
       {isAdding && (
@@ -168,6 +231,7 @@ export default function AdminDepartmentSelect({
       )}
 
       {saveError && <div className="admin-department-error" role="alert">{saveError}</div>}
+      {saveMessage && <div className="admin-department-success" role="status">{saveMessage}</div>}
     </div>
   );
 }

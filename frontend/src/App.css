@@ -1697,12 +1697,76 @@ em {
   flex: 1;
 }
 
+.admin-department-manage-toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  color: var(--green-700);
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-department-manage-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-department-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.admin-department-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+.admin-department-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--red-700, #b42318);
+  background: transparent;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.admin-department-delete:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-department-delete:not(:disabled):hover {
+  background: rgba(180, 35, 24, 0.08);
+}
+
 .admin-department-error {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   color: var(--red-700, #b42318);
+  font-size: 0.78rem;
+}
+
+.admin-department-success {
+  color: var(--green-700);
   font-size: 0.78rem;
 }
 
@@ -1977,10 +2041,13 @@ em {
 
 .school-create-modal {
   width: min(520px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   padding: 26px;
   border: 1px solid rgba(22, 50, 40, 0.08);
   border-radius: 18px;
   gap: 20px;
+  overflow: hidden;
 }
 
 .school-excel-import-modal,
@@ -2195,13 +2262,20 @@ em {
 
 .school-create-form {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
   gap: 18px;
+  overflow: hidden;
 }
 
 .school-create-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 0;
   gap: 17px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .school-form-group {
@@ -2853,7 +2927,41 @@ em {
 }
 
 .school-task-selected-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.school-task-selected-file small {
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.school-task-selected-file button {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--red-700, #b42318);
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.school-task-selected-file button:not(:disabled):hover {
+  background: rgba(180, 35, 24, 0.08);
+}
+
+.school-task-selected-file button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .school-task-form-footer {
@@ -2874,6 +2982,36 @@ em {
 
 .school-task-list-section {
   margin-top: 32px;
+}
+
+.school-task-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 520px;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.school-task-search:focus-within {
+  border-color: var(--green-600);
+  box-shadow: 0 0 0 3px var(--green-100);
+}
+
+.school-task-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
 }
 
 .school-task-list {
@@ -2922,6 +3060,57 @@ em {
 .school-task-list-item:hover {
   transform: translateY(-1px);
   border-color: var(--green-700);
+}
+
+.school-task-delete-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(180, 35, 24, 0.25);
+  border-radius: 7px;
+  color: var(--red-700, #b42318);
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.school-task-delete-button:not(:disabled):hover {
+  background: rgba(180, 35, 24, 0.08);
+}
+
+.school-task-delete-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.school-task-edit-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.school-task-edit-button:not(:disabled):hover {
+  color: var(--green-700);
+  background: var(--green-50);
+}
+
+.school-task-edit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .school-task-list-icon {
@@ -3069,6 +3258,57 @@ em {
   margin-bottom: 18px;
 }
 
+.school-task-edit-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+}
+
+.school-task-edit-heading {
+  flex: 0 0 auto;
+}
+
+.school-task-edit-heading h3,
+.school-task-edit-heading p {
+  margin: 0;
+}
+
+.school-task-edit-heading p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.school-task-edit-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.school-task-edit-body {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 15px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+
+.school-task-edit-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
 @media (max-width: 700px) {
   .school-task-form,
   .school-task-detail {
@@ -3084,6 +3324,13 @@ em {
   .school-task-list-item {
     gap: 9px;
     padding: 12px;
+  }
+
+  .school-task-edit-button,
+  .school-task-delete-button {
+    gap: 4px;
+    padding: 7px;
+    font-size: 0.68rem;
   }
 
   .school-task-list-primary {

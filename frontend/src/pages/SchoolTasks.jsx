@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -9,7 +9,11 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Pencil,
   Plus,
+  Search,
+  Trash2,
+  X,
 } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Button from "../components/ui/Button";
@@ -41,6 +45,31 @@ function formatDate(value) {
     : "-";
 }
 
+async function serializeAttachment(file) {
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error("Ukuran file maksimal 2 MB.");
+  }
+  const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+  if (allowedAttachmentTypes[extension] !== file.type) {
+    throw new Error("Jenis file tidak didukung. Gunakan PDF, dokumen Office, teks, CSV, atau gambar PNG/JPG.");
+  }
+
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("File lampiran gagal dibaca."));
+    reader.readAsDataURL(file);
+  });
+  if (typeof dataUrl !== "string") {
+    throw new Error("File lampiran gagal dibaca.");
+  }
+  return {
+    name: file.name,
+    mimeType: file.type,
+    data: dataUrl.split(",")[1],
+  };
+}
+
 function SchoolTasks() {
   const { user, apps } = useApp();
   const { id: taskId } = useParams();
@@ -49,6 +78,11 @@ function SchoolTasks() {
   const isSuperUser = ["super_user", "superadmin"].includes(user?.role);
   const [tasks, setTasks] = useState([]);
   const [tasksCursor, setTasksCursor] = useState(null);
+  const [taskSearchInput, setTaskSearchInput] = useState("");
+  const [taskSearch, setTaskSearch] = useState("");
+  const [loadedTaskSearch, setLoadedTaskSearch] = useState(null);
+  const [taskListRefresh, setTaskListRefresh] = useState(0);
+  const [deletingTaskId, setDeletingTaskId] = useState(null);
   const [isLoadingMoreTasks, setIsLoadingMoreTasks] = useState(false);
   const [task, setTask] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -60,14 +94,36 @@ function SchoolTasks() {
   const [applicationId, setApplicationId] = useState("");
   const [targetUrl, setTargetUrl] = useState("");
   const [attachment, setAttachment] = useState(null);
+  const attachmentInputRef = useRef(null);
+  const [editingTask, setEditingTask] = useState(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editApplicationId, setEditApplicationId] = useState("");
+  const [editTargetUrl, setEditTargetUrl] = useState("");
+  const [editAttachment, setEditAttachment] = useState(null);
+  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
+  const [editTaskError, setEditTaskError] = useState("");
+  const [isUpdatingTask, setIsUpdatingTask] = useState(false);
+  const editAttachmentInputRef = useRef(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [detailError, setDetailError] = useState({ id: null, message: "" });
+  const isTaskListLoading = isLoading
+    || (isSuperUser && loadedTaskSearch !== taskSearch);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setTaskSearch(taskSearchInput.trim());
+    }, 250);
+    return () => window.clearTimeout(timeoutId);
+  }, [taskSearchInput]);
 
   useEffect(() => {
     let active = true;
-    api.get("/api/school-tasks")
+    api.get("/api/school-tasks", {
+      params: isSuperUser && taskSearch ? { search: taskSearch } : undefined,
+    })
       .then((response) => {
         if (active) {
           setTasks(response.data.tasks || []);
@@ -77,17 +133,22 @@ function SchoolTasks() {
       })
       .catch((requestError) => {
         if (active) {
+          setTasks([]);
+          setTasksCursor(null);
           setError(requestError.response?.data?.error || "Gagal memuat daftar tugas.");
         }
       })
       .finally(() => {
-        if (active) setIsLoading(false);
+        if (active) {
+          setLoadedTaskSearch(taskSearch);
+          setIsLoading(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [isSchool, isSuperUser, taskId]);
+  }, [isSchool, isSuperUser, taskId, taskSearch, taskListRefresh]);
 
   useEffect(() => {
     if (!taskId) return undefined;
@@ -126,27 +187,8 @@ function SchoolTasks() {
 
     let attachmentPayload = null;
     if (attachment) {
-      if (attachment.size > MAX_ATTACHMENT_BYTES) {
-        setFormError("Ukuran file maksimal 2 MB.");
-        return;
-      }
-      const extension = attachment.name.slice(attachment.name.lastIndexOf(".")).toLowerCase();
-      if (allowedAttachmentTypes[extension] !== attachment.type) {
-        setFormError("Jenis file tidak didukung. Gunakan PDF, dokumen Office, teks, CSV, atau gambar PNG/JPG.");
-        return;
-      }
       try {
-        const dataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error("File lampiran gagal dibaca."));
-          reader.readAsDataURL(attachment);
-        });
-        attachmentPayload = {
-          name: attachment.name,
-          mimeType: attachment.type,
-          data: dataUrl.split(",")[1],
-        };
+        attachmentPayload = await serializeAttachment(attachment);
       } catch (readError) {
         setFormError(readError.message);
         return;
@@ -168,15 +210,77 @@ function SchoolTasks() {
       setApplicationId("");
       setTargetUrl("");
       setAttachment(null);
-      const fileInput = document.getElementById("school-task-attachment");
-      if (fileInput) fileInput.value = "";
-      const tasksResponse = await api.get("/api/school-tasks");
-      setTasks(tasksResponse.data.tasks || []);
-      setTasksCursor(tasksResponse.data.nextCursor || null);
+      if (attachmentInputRef.current) {
+        attachmentInputRef.current.value = "";
+      }
+      setIsLoading(true);
+      setTaskListRefresh((current) => current + 1);
     } catch (requestError) {
       setFormError(requestError.response?.data?.error || "Gagal mengirim tugas.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleOpenEditTask = (item) => {
+    setEditingTask(item);
+    setEditTitle(item.title);
+    setEditDescription(item.description || "");
+    setEditApplicationId(item.application_id || "");
+    setEditTargetUrl(
+      item.application_id && item.target_url === item.application_url
+        ? ""
+        : item.target_url || "",
+    );
+    setEditAttachment(null);
+    setRemoveExistingAttachment(false);
+    setEditTaskError("");
+    if (editAttachmentInputRef.current) {
+      editAttachmentInputRef.current.value = "";
+    }
+  };
+
+  const handleUpdateTask = async (event) => {
+    event.preventDefault();
+    setEditTaskError("");
+    if (!editApplicationId && !editTargetUrl.trim()) {
+      setEditTaskError("Pilih aplikasi tujuan atau isi tautan tugas.");
+      return;
+    }
+
+    let attachmentPayload;
+    if (editAttachment) {
+      try {
+        attachmentPayload = await serializeAttachment(editAttachment);
+      } catch (readError) {
+        setEditTaskError(readError.message);
+        return;
+      }
+    } else if (removeExistingAttachment) {
+      attachmentPayload = null;
+    }
+
+    const payload = {
+      title: editTitle,
+      description: editDescription,
+      applicationId: editApplicationId,
+      targetUrl: editTargetUrl.trim(),
+    };
+    if (typeof attachmentPayload !== "undefined") {
+      payload.attachment = attachmentPayload;
+    }
+
+    setIsUpdatingTask(true);
+    try {
+      const response = await api.patch(`/api/school-tasks/${editingTask.id}`, payload);
+      setSuccess(response.data.message || "Tugas berhasil diperbarui.");
+      setEditingTask(null);
+      setIsLoading(true);
+      setTaskListRefresh((current) => current + 1);
+    } catch (requestError) {
+      setEditTaskError(requestError.response?.data?.error || "Gagal memperbarui tugas.");
+    } finally {
+      setIsUpdatingTask(false);
     }
   };
 
@@ -186,7 +290,11 @@ function SchoolTasks() {
     setError("");
     try {
       const response = await api.get("/api/school-tasks", {
-        params: { limit: LIST_PAGE_SIZE, cursor: tasksCursor },
+        params: {
+          limit: LIST_PAGE_SIZE,
+          cursor: tasksCursor,
+          ...(isSuperUser && taskSearch ? { search: taskSearch } : {}),
+        },
       });
       setTasks((current) => [...current, ...(response.data.tasks || [])]);
       setTasksCursor(response.data.nextCursor || null);
@@ -194,6 +302,36 @@ function SchoolTasks() {
       setError(requestError.response?.data?.error || "Gagal memuat tugas berikutnya.");
     } finally {
       setIsLoadingMoreTasks(false);
+    }
+  };
+
+  const handleDeleteTask = async (item) => {
+    if (!window.confirm(
+      `Hapus tugas "${item.title}"? Tugas ini dan status pengerjaan dari semua sekolah akan dihapus.`,
+    )) {
+      return;
+    }
+
+    setDeletingTaskId(item.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await api.delete(`/api/school-tasks/${item.id}`);
+      setSuccess(response.data.message || "Tugas berhasil dihapus.");
+      setIsLoading(true);
+      setTaskListRefresh((current) => current + 1);
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Gagal menghapus tugas.");
+    } finally {
+      setDeletingTaskId(null);
+    }
+  };
+
+  const handleRemoveAttachment = () => {
+    setAttachment(null);
+    setFormError("");
+    if (attachmentInputRef.current) {
+      attachmentInputRef.current.value = "";
     }
   };
 
@@ -351,17 +489,36 @@ function SchoolTasks() {
             <input type="url" value={targetUrl} onChange={(event) => setTargetUrl(event.target.value)} disabled={isSubmitting} placeholder="https://contoh.go.id/form-tugas" />
           </label>
 
-          <label className="school-task-field">
-            File instruksi / lampiran <small>Opsional, maksimal 2 MB</small>
+          <div className="school-task-field">
+            <label htmlFor="school-task-attachment">
+              File instruksi / lampiran <small>Opsional, maksimal 2 MB</small>
+            </label>
             <input
+              ref={attachmentInputRef}
               id="school-task-attachment"
               type="file"
               accept=".pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg"
-              onChange={(event) => setAttachment(event.target.files?.[0] || null)}
+              onChange={(event) => {
+                setAttachment(event.target.files?.[0] || null);
+                setFormError("");
+              }}
               disabled={isSubmitting}
             />
-            {attachment && <small className="school-task-selected-file">{attachment.name}</small>}
-          </label>
+            {attachment && (
+              <div className="school-task-selected-file">
+                <small>{attachment.name}</small>
+                <button
+                  type="button"
+                  onClick={handleRemoveAttachment}
+                  disabled={isSubmitting}
+                  aria-label={`Hapus file ${attachment.name}`}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  Hapus file
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="school-task-form-footer">
             <p>Tugas akan dikirim ke semua sekolah berstatus aktif. Judul dan tujuan (aplikasi atau tautan) wajib tersedia.</p>
@@ -377,13 +534,33 @@ function SchoolTasks() {
           <ClipboardList size={19} />
           <h2>{isSuperUser ? "Tugas terkirim" : "Daftar tugas"}</h2>
         </div>
-        {isLoading ? (
+        {isSuperUser && (
+          <label className="school-task-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              maxLength={200}
+              value={taskSearchInput}
+              onChange={(event) => {
+                setTaskSearchInput(event.target.value);
+                setError("");
+              }}
+              placeholder="Cari judul, deskripsi, atau aplikasi..."
+              aria-label="Cari tugas terkirim"
+            />
+          </label>
+        )}
+        {isTaskListLoading ? (
           <div className="empty-state"><h3>Memuat daftar tugas...</h3></div>
         ) : tasks.length === 0 ? (
           <div className="empty-state">
             <Bell size={25} />
-            <h3>{isSuperUser ? "Belum ada tugas yang dikirim" : "Belum ada tugas untuk sekolah"}</h3>
-            <p>{isSuperUser ? "Tugas yang dikirim akan muncul di sini." : "Tugas baru dari superadmin akan muncul di sini."}</p>
+            <h3>{isSuperUser
+              ? taskSearch ? "Tugas tidak ditemukan" : "Belum ada tugas yang dikirim"
+              : "Belum ada tugas untuk sekolah"}</h3>
+            <p>{isSuperUser
+              ? taskSearch ? "Coba kata kunci pencarian lain." : "Tugas yang dikirim akan muncul di sini."
+              : "Tugas baru dari superadmin akan muncul di sini."}</p>
           </div>
         ) : (
           <div className="school-task-list">
@@ -418,9 +595,33 @@ function SchoolTasks() {
                   </Link>
                 </div>
               ) : (
-                <Link className="school-task-list-item" to={`/tasks/${item.id}`} key={item.id}>
-                  {taskContents}
-                </Link>
+                <div className="school-task-list-item" key={item.id}>
+                  <Link className="school-task-list-primary" to={`/tasks/${item.id}`}>
+                    {taskContents}
+                  </Link>
+                  <button
+                    type="button"
+                    className="school-task-edit-button"
+                    onClick={() => handleOpenEditTask(item)}
+                    disabled={deletingTaskId !== null}
+                    aria-label={`Edit tugas ${item.title}`}
+                    title="Edit tugas"
+                  >
+                    <Pencil size={18} aria-hidden="true" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="school-task-delete-button"
+                    onClick={() => handleDeleteTask(item)}
+                    disabled={deletingTaskId !== null}
+                    aria-label={`Hapus tugas ${item.title}`}
+                    title="Hapus tugas"
+                  >
+                    <Trash2 size={18} aria-hidden="true" />
+                    {deletingTaskId === item.id ? "Menghapus..." : "Hapus"}
+                  </button>
+                </div>
               );
             })}
             {tasksCursor && (
@@ -438,6 +639,151 @@ function SchoolTasks() {
           </div>
         )}
       </section>
+
+      {editingTask && (
+        <div
+          className="modal-overlay school-task-edit-overlay"
+          onClick={() => !isUpdatingTask && setEditingTask(null)}
+        >
+          <section
+            className="modal-card school-task-edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="school-task-edit-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header school-task-edit-heading">
+              <div>
+                <h3 id="school-task-edit-title">Edit tugas</h3>
+                <p>{editingTask.title}</p>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setEditingTask(null)}
+                disabled={isUpdatingTask}
+                aria-label="Tutup edit tugas"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <form className="school-task-edit-form" onSubmit={handleUpdateTask}>
+              <div className="school-task-edit-body">
+                {editTaskError && <div className="form-error" role="alert">{editTaskError}</div>}
+                <label className="school-task-field">
+                  Judul tugas <span>*</span>
+                  <input
+                    maxLength={255}
+                    value={editTitle}
+                    onChange={(event) => setEditTitle(event.target.value)}
+                    required
+                    disabled={isUpdatingTask}
+                  />
+                </label>
+                <label className="school-task-field">
+                  Deskripsi / instruksi <small>Opsional</small>
+                  <textarea
+                    maxLength={10000}
+                    rows={4}
+                    value={editDescription}
+                    onChange={(event) => setEditDescription(event.target.value)}
+                    disabled={isUpdatingTask}
+                  />
+                </label>
+                <label className="school-task-field">
+                  Aplikasi tujuan <small>Opsional jika tautan tugas diisi</small>
+                  <select
+                    value={editApplicationId}
+                    onChange={(event) => setEditApplicationId(event.target.value)}
+                    disabled={isUpdatingTask}
+                  >
+                    <option value="">Pilih aplikasi</option>
+                    {apps.map((app) => (
+                      <option key={app.id} value={app.id}>{app.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="school-task-field">
+                  Tautan khusus ke tugas <small>Opsional</small>
+                  <input
+                    type="url"
+                    value={editTargetUrl}
+                    onChange={(event) => setEditTargetUrl(event.target.value)}
+                    disabled={isUpdatingTask}
+                    placeholder="https://contoh.go.id/form-tugas"
+                  />
+                </label>
+                <div className="school-task-field">
+                  <label htmlFor="edit-school-task-attachment">
+                    Lampiran <small>Opsional, maksimal 2 MB</small>
+                  </label>
+                  {editingTask.attachment_name && (
+                    <div className="school-task-selected-file">
+                      <small>
+                        {removeExistingAttachment
+                          ? `Lampiran akan dihapus: ${editingTask.attachment_name}`
+                          : `Lampiran saat ini: ${editingTask.attachment_name}`}
+                      </small>
+                      <button
+                        type="button"
+                        onClick={() => setRemoveExistingAttachment((current) => !current)}
+                        disabled={isUpdatingTask}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                        {removeExistingAttachment ? "Batal hapus" : "Hapus lampiran"}
+                      </button>
+                    </div>
+                  )}
+                  <input
+                    ref={editAttachmentInputRef}
+                    id="edit-school-task-attachment"
+                    type="file"
+                    accept=".pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg"
+                    onChange={(event) => {
+                      setEditAttachment(event.target.files?.[0] || null);
+                      setRemoveExistingAttachment(false);
+                      setEditTaskError("");
+                    }}
+                    disabled={isUpdatingTask}
+                  />
+                  {editAttachment && (
+                    <div className="school-task-selected-file">
+                      <small>{editAttachment.name}</small>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditAttachment(null);
+                          if (editAttachmentInputRef.current) {
+                            editAttachmentInputRef.current.value = "";
+                          }
+                        }}
+                        disabled={isUpdatingTask}
+                        aria-label={`Batalkan file pengganti ${editAttachment.name}`}
+                      >
+                        <X size={16} aria-hidden="true" />
+                        Batal
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="school-task-edit-footer">
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={() => setEditingTask(null)}
+                  disabled={isUpdatingTask}
+                >
+                  Batal
+                </button>
+                <Button type="submit" disabled={isUpdatingTask}>
+                  {isUpdatingTask ? "Menyimpan..." : "Simpan perubahan"}
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

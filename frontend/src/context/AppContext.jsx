@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import api from "../api";
+import { getRecentStorageKey } from "../utils/recentApps";
 
 function readStorage(key, fallback) {
   try {
@@ -29,7 +30,7 @@ export function AppProvider({ children }) {
     readStorage("portal_theme", "light") === "dark" ? "dark" : "light",
   );
   const [favorites, setFavorites] = useState(() => readStorage("portal_favorites", []));
-  const [recent, setRecent] = useState(() => readStorage("portal_recent_apps", []));
+  const [recentByUser, setRecentByUser] = useState({});
   const [apps, setApps] = useState([]);
   const [isLoadingApps, setIsLoadingApps] = useState(false);
   const [appsError, setAppsError] = useState("");
@@ -165,9 +166,13 @@ export function AppProvider({ children }) {
     persist("portal_favorites", next);
   };
   const addRecent = (id) => {
-    const next = [id, ...recent.filter((item) => item !== id)].slice(0, 4);
-    setRecent(next);
-    persist("portal_recent_apps", next);
+    const storageKey = getRecentStorageKey(user);
+    if (!storageKey) return;
+
+    const currentRecent = recentByUser[storageKey] ?? readStorage(storageKey, []);
+    const next = [id, ...currentRecent.filter((item) => item !== id)].slice(0, 4);
+    setRecentByUser((current) => ({ ...current, [storageKey]: next }));
+    persist(storageKey, next);
   };
   const updateUser = (profile) => {
     const nextUser = {
@@ -180,6 +185,11 @@ export function AppProvider({ children }) {
     setUser(nextUser);
     persist("portal_user", nextUser);
   };
+
+  const recentStorageKey = getRecentStorageKey(user);
+  const recent = recentStorageKey
+    ? recentByUser[recentStorageKey] ?? readStorage(recentStorageKey, [])
+    : [];
 
   return (
     <AppContext.Provider

@@ -14,6 +14,9 @@ const labels = {
   role_changed: "Mengubah role",
   app_access_changed: "Mengubah akses aplikasi",
   password_changed: "Mengganti password",
+  school_task_created: "Membuat tugas sekolah",
+  school_task_deleted: "Menghapus tugas sekolah",
+  school_task_updated: "Memperbarui tugas sekolah",
 };
 
 function ActivityLogs() {
