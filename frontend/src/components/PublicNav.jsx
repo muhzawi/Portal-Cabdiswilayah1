@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { ArrowRight, Menu, X } from "../material-icons";
 import { Link } from "react-router-dom";
 
 function PublicNav() {

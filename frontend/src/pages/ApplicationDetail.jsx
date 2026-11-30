@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useParams } from "react-router-dom";
-import { ExternalLink, Heart } from "lucide-react";
+import { ArrowLeft, ExternalLink, Heart } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Button from "../components/ui/Button";
 import StatusBadge from "../components/ui/StatusBadge";
@@ -26,7 +26,7 @@ function ApplicationDetail() {
   return (
     <div className="page-content detail-page">
       <Link className="back-link" to="/apps">
-        ← Kembali ke aplikasi
+        <ArrowLeft size={16} aria-hidden="true" /> Kembali ke aplikasi
       </Link>
       <div className="detail-card">
         <div className="detail-icon">

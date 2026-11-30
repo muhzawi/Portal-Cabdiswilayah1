@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, ExternalLink, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowRight, ExternalLink, Pencil, Star, Trash2 } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import StatusBadge from "./ui/StatusBadge";
 import { getAppIcon } from "../constants";

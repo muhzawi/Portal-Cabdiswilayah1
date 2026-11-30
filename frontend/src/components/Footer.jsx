@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Mail, MapPin, Globe, ArrowUpRight } from "lucide-react";
+import { Mail, MapPin, Globe, ArrowUpRight } from "../material-icons";
 import Logo from "./ui/Logo";
 
 function Footer() {

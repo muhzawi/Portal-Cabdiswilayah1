@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { KeyRound } from "lucide-react";
+import { KeyRound } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Button from "../components/ui/Button";
 import api from "../api";

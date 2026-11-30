@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, Mail, MapPin, UserRound } from "lucide-react";
+import { ArrowRight, Mail, MapPin, UserRound } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Button from "../components/ui/Button";
 

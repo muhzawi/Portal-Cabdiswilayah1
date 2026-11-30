@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Grid2X2, ShieldCheck } from "lucide-react";
+import { BookOpen, FileText, Grid2X2, ShieldCheck } from "./material-icons";
 
 export const publicApps = [
   { id: "e-arsip", name: "E-Arsip", category: "Administrasi", description: "Kelola arsip digital secara aman dan terstruktur.", icon: FileText, status: "available", version: "1.0.0" },

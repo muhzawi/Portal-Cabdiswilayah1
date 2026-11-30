@@ -27,7 +27,7 @@ Portal web terpusat untuk mengakses katalog aplikasi dan layanan pendidikan Caba
 - **React Router 7** untuk routing SPA.
 - **Axios** untuk komunikasi REST API.
 - **`@e965/xlsx` (SheetJS API)** untuk membaca workbook `.xlsx` dan membuat template impor sekolah.
-- **Lucide React** untuk ikon antarmuka.
+- **Iconify React** dengan **Material Symbols** untuk ikon antarmuka; data SVG ikon yang dipakai dibundel lokal dan tidak membutuhkan permintaan API Iconify saat aplikasi berjalan.
 - **CSS custom responsive** untuk desktop dan mobile.
 - **Oxlint** untuk linting dan **Vitest/Testing Library** untuk kebutuhan testing.
 

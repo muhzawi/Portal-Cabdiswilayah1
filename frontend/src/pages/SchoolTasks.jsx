@@ -10,7 +10,7 @@ import {
   ExternalLink,
   FileText,
   Plus,
-} from "lucide-react";
+} from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Button from "../components/ui/Button";
 import api from "../api";

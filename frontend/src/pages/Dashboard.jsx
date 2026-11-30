@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Grid2X2,
-  Users,
   Search,
   CheckCircle,
   Trash2,
@@ -21,7 +20,9 @@ import {
   FileSpreadsheet,
   BookOpen,
   ShieldPlus,
-} from "lucide-react";
+  AutoAwesome,
+  Schedule,
+} from "../material-icons";
 import { useApp } from "../context/AppContext";
 import AdminAccountModal from "../components/AdminAccountModal";
 import AdminDepartmentSelect from "../components/AdminDepartmentSelect";
@@ -716,7 +717,12 @@ function Dashboard() {
         <div>
           <span className="eyebrow">Dashboard</span>
           <h1>
-            Selamat Datang, {user.name} <span className="wave">✦</span>
+            Selamat Datang, {user.name}{" "}
+            <AutoAwesome
+              className="wave"
+              size={18}
+              aria-hidden="true"
+            />
           </h1>
           <p>
             {isSuperUser
@@ -900,7 +906,7 @@ function Dashboard() {
 
           {isLoadingUsers ? (
             <div className="inline-empty">
-              <span className="empty-clock">◷</span>
+              <Schedule className="empty-clock" aria-hidden="true" />
               <span>Memuat daftar pengguna...</span>
             </div>
           ) : usersError ? (
@@ -1162,7 +1168,7 @@ function Dashboard() {
 
           {isLoadingSchools ? (
             <div className="inline-empty">
-              <span className="empty-clock">◷</span>
+              <Schedule className="empty-clock" aria-hidden="true" />
               <span>Memuat daftar sekolah...</span>
             </div>
           ) : schoolsError ? (

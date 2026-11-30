@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Search } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import api from "../api";
 

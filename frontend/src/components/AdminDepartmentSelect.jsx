@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "../material-icons";
 import api from "../api";
 
 const ADD_DEPARTMENT_OPTION = "__add_department__";

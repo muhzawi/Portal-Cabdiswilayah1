@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, ShieldPlus, X } from "lucide-react";
+import { AlertCircle, ShieldPlus, X } from "../material-icons";
 import AdminDepartmentSelect from "./AdminDepartmentSelect";
 import api from "../api";
 

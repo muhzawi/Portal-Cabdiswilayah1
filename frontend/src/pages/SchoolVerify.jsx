@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, LoaderCircle } from "lucide-react";
+import { CheckCircle2, LoaderCircle } from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Logo from "../components/ui/Logo";
 import api from "../api";

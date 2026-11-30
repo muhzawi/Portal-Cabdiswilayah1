@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Search, Plus, X, CheckCircle2 } from "lucide-react";
+import { Search, Plus, X, CheckCircle2 } from "../material-icons";
 import { useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import AppCard from "../components/AppCard";

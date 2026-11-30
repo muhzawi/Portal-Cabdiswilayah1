@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, Download, FileSpreadsheet, X } from "lucide-react";
+import { AlertCircle, Download, FileSpreadsheet, X } from "../material-icons";
 import { createSchoolExcelTemplate } from "../utils/schoolExcel";
 
 const EXCEL_MIME_TYPE =

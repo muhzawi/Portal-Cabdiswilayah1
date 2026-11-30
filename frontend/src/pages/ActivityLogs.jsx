@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Activity, AlertCircle } from "lucide-react";
+import { Activity, AlertCircle } from "../material-icons";
 import api from "../api";
 
 const LIST_PAGE_SIZE = 50;

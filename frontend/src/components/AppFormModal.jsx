@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { X, Plus, Pencil } from "lucide-react";
+import { X, Plus, Pencil } from "../material-icons";
 import api from "../api";
 import { useApp } from "../context/AppContext";
 

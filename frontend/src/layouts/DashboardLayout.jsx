@@ -14,7 +14,7 @@ import {
   Users,
   X,
   ClipboardList,
-} from "lucide-react";
+} from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Logo from "../components/ui/Logo";
 import GlobalSearch from "../components/GlobalSearch";

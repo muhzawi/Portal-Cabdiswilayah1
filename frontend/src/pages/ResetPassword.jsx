@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff } from "../material-icons";
 import Button from "../components/ui/Button";
 import Logo from "../components/ui/Logo";
 import api from "../api";

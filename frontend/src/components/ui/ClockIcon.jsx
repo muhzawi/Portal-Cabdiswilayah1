@@ -1,7 +1,8 @@
 import React from "react";
+import { Schedule } from "../../material-icons";
 
 function ClockIcon() {
-  return <span className="empty-clock">◷</span>;
+  return <Schedule className="empty-clock" aria-hidden="true" />;
 }
 
 export default ClockIcon;

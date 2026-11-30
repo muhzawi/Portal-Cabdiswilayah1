@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload, X } from "../material-icons";
 import api from "../api";
 import { readSchoolExcel } from "../utils/schoolExcel";
 

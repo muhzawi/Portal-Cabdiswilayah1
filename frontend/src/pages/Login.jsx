@@ -9,7 +9,7 @@ import {
   GraduationCap,
   UserCheck,
   Info,
-} from "lucide-react";
+} from "../material-icons";
 import { useApp } from "../context/AppContext";
 import Logo from "../components/ui/Logo";
 import Button from "../components/ui/Button";
