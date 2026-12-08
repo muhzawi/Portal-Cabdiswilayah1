@@ -4,7 +4,15 @@ import { useApp } from "../context/AppContext";
 import StatusBadge from "./ui/StatusBadge";
 import { getAppIcon } from "../constants";
 
-function AppCard({ app, showFavorite = true, onDelete, onEdit, directLink = false }) {
+function AppCard({
+  app,
+  showFavorite = true,
+  onDelete,
+  onEdit,
+  onStatusChange,
+  statusUpdating = false,
+  directLink = false,
+}) {
   const { user, favorites = [], toggleFavorite, addRecent } = useApp() || {};
   const Icon = app.icon || getAppIcon(app.category);
   const isFav = favorites.includes(app.id);
@@ -25,6 +33,21 @@ function AppCard({ app, showFavorite = true, onDelete, onEdit, directLink = fals
           )}
         </div>
         <div className="app-card-actions">
+          {user?.role === "admin" && onStatusChange && (
+            <select
+              className="app-admin-status-select"
+              aria-label={`Ubah status ${app.name}`}
+              value={app.status}
+              disabled={statusUpdating}
+              onChange={(event) => onStatusChange(app, event.target.value)}
+            >
+              <option value="available">Available</option>
+              <option value="offline">Offline</option>
+              {app.status === "maintenance" && (
+                <option value="maintenance" disabled>Maintenance</option>
+              )}
+            </select>
+          )}
           {user?.role === "super_user" && onEdit && (
             <button
               className="icon-button btn-edit-app"

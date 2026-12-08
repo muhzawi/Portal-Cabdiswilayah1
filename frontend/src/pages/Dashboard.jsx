@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,14 +17,23 @@ import {
   Pencil,
   Save,
   GraduationCap,
-  Key,
+  KeyRound,
+  FileSpreadsheet,
+  BookOpen,
+  ShieldPlus,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import AdminAccountModal from "../components/AdminAccountModal";
+import AdminDepartmentSelect from "../components/AdminDepartmentSelect";
 import AppCard from "../components/AppCard";
 import AppFormModal from "../components/AppFormModal";
+import SchoolExcelImportModal from "../components/SchoolExcelImportModal";
+import SchoolImportGuideModal from "../components/SchoolImportGuideModal";
 import Button from "../components/ui/Button";
 import api from "../api";
 import { getAppIcon } from "../constants";
+
+const LIST_PAGE_SIZE = 50;
 
 function Dashboard() {
   const { user, apps } = useApp();
@@ -43,6 +52,11 @@ function Dashboard() {
   // State Monitoring Pengguna (Super User)
   const [usersList, setUsersList] = useState([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [isLoadingMoreUsers, setIsLoadingMoreUsers] = useState(false);
+  const [usersCursor, setUsersCursor] = useState(null);
+  const [hasMoreUsers, setHasMoreUsers] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const usersRequestId = useRef(0);
   const [usersError, setUsersError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
@@ -50,10 +64,21 @@ function Dashboard() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [showAdminAccountModal, setShowAdminAccountModal] = useState(false);
+  const [sendingAdminPasswordId, setSendingAdminPasswordId] = useState("");
 
   // State Kelola Sekolah (Super User)
   const [schoolsList, setSchoolsList] = useState([]);
   const [isLoadingSchools, setIsLoadingSchools] = useState(false);
+  const [isLoadingMoreSchools, setIsLoadingMoreSchools] = useState(false);
+  const [schoolsCursor, setSchoolsCursor] = useState(null);
+  const [hasMoreSchools, setHasMoreSchools] = useState(false);
+  const [schoolStats, setSchoolStats] = useState({
+    approved: 0,
+    pending: 0,
+    rejected: 0,
+  });
+  const schoolsRequestId = useRef(0);
   const [schoolsError, setSchoolsError] = useState("");
   const [schoolSearchQuery, setSchoolSearchQuery] = useState("");
   const [debouncedSchoolSearch, setDebouncedSchoolSearch] = useState("");
@@ -61,8 +86,12 @@ function Dashboard() {
   
   // Modal Tambah Sekolah
   const [showAddSchoolModal, setShowAddSchoolModal] = useState(false);
+  const [showSchoolExcelModal, setShowSchoolExcelModal] = useState(false);
+  const [showSchoolImportGuide, setShowSchoolImportGuide] = useState(false);
   const [newSchoolNpsn, setNewSchoolNpsn] = useState("");
   const [newSchoolName, setNewSchoolName] = useState("");
+  const [newSchoolEmail, setNewSchoolEmail] = useState("");
+  const [newSchoolPhone, setNewSchoolPhone] = useState("");
   const [isAddingSchool, setIsAddingSchool] = useState(false);
   const [addSchoolError, setAddSchoolError] = useState("");
   
@@ -71,12 +100,10 @@ function Dashboard() {
   const [editSchoolName, setEditSchoolName] = useState("");
   const [editSchoolStatus, setEditSchoolStatus] = useState("approved");
   const [editSchoolApps, setEditSchoolApps] = useState([]);
+  const [editSchoolAppAccessMode, setEditSchoolAppAccessMode] = useState("all");
   const [isSavingSchool, setIsSavingSchool] = useState(false);
   
-  // Modal Reset Password
-  const [resetSchool, setResetSchool] = useState(null);
-  const [resetPasswordVal, setResetPasswordVal] = useState("");
-  const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [sendingSchoolPasswordId, setSendingSchoolPasswordId] = useState("");
   
   // Modal Hapus Sekolah
   const [deletingSchool, setDeletingSchool] = useState(null);
@@ -117,34 +144,72 @@ function Dashboard() {
   };
 
   // Fetch users jika Super User berada di tab Monitoring
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async ({ cursor = null, append = false } = {}) => {
     if (!isSuperUser) return;
-    setIsLoadingUsers(true);
-    setUsersError("");
+    const requestId = ++usersRequestId.current;
+    if (append) setIsLoadingMoreUsers(true);
+    else setIsLoadingUsers(true);
+    if (!append) setUsersError("");
     try {
-      const res = await api.get("/api/users");
-      setUsersList(res.data?.users || []);
+      const res = await api.get("/api/users", {
+        params: {
+          limit: LIST_PAGE_SIZE,
+          cursor: cursor || undefined,
+          q: debouncedSearchQuery || undefined,
+          status: statusFilter === "semua" ? undefined : statusFilter,
+        },
+      });
+      if (requestId !== usersRequestId.current) return;
+      const users = res.data?.users || [];
+      setUsersList((current) => append ? [...current, ...users] : users);
+      setUsersCursor(res.data?.nextCursor || null);
+      setHasMoreUsers(Boolean(res.data?.nextCursor));
+      setPendingCount(Number(res.data?.pendingCount || 0));
     } catch (err) {
-      setUsersError("Gagal memuat daftar pengguna.");
+      if (requestId === usersRequestId.current) {
+        setUsersError(err.response?.data?.error || "Gagal memuat daftar pengguna.");
+      }
     } finally {
-      setIsLoadingUsers(false);
+      if (requestId === usersRequestId.current) {
+        setIsLoadingUsers(false);
+        setIsLoadingMoreUsers(false);
+      }
     }
-  };
+  }, [debouncedSearchQuery, isSuperUser, statusFilter]);
 
   // Fetch schools jika Super User
-  const fetchSchools = async () => {
+  const fetchSchools = useCallback(async ({ cursor = null, append = false } = {}) => {
     if (!isSuperUser) return;
-    setIsLoadingSchools(true);
-    setSchoolsError("");
+    const requestId = ++schoolsRequestId.current;
+    if (append) setIsLoadingMoreSchools(true);
+    else setIsLoadingSchools(true);
+    if (!append) setSchoolsError("");
     try {
-      const res = await api.get("/api/schools");
-      setSchoolsList(res.data?.schools || []);
+      const res = await api.get("/api/schools", {
+        params: {
+          limit: LIST_PAGE_SIZE,
+          cursor: cursor || undefined,
+          q: debouncedSchoolSearch || undefined,
+          status: schoolStatusFilter === "semua" ? undefined : schoolStatusFilter,
+        },
+      });
+      if (requestId !== schoolsRequestId.current) return;
+      const schools = res.data?.schools || [];
+      setSchoolsList((current) => append ? [...current, ...schools] : schools);
+      setSchoolsCursor(res.data?.nextCursor || null);
+      setHasMoreSchools(Boolean(res.data?.nextCursor));
+      setSchoolStats(res.data?.stats || { approved: 0, pending: 0, rejected: 0 });
     } catch (err) {
-      setSchoolsError("Gagal memuat daftar sekolah.");
+      if (requestId === schoolsRequestId.current) {
+        setSchoolsError(err.response?.data?.error || "Gagal memuat daftar sekolah.");
+      }
     } finally {
-      setIsLoadingSchools(false);
+      if (requestId === schoolsRequestId.current) {
+        setIsLoadingSchools(false);
+        setIsLoadingMoreSchools(false);
+      }
     }
-  };
+  }, [debouncedSchoolSearch, isSuperUser, schoolStatusFilter]);
 
   // Debounce school search
   useEffect(() => {
@@ -152,28 +217,33 @@ function Dashboard() {
     return () => clearTimeout(timer);
   }, [schoolSearchQuery]);
 
-  // Filter schools
-  const filteredSchools = useMemo(() => {
-    return schoolsList.filter((s) => {
-      const matchSearch = s.name?.toLowerCase().includes(debouncedSchoolSearch.toLowerCase()) ||
-        s.npsn?.toLowerCase().includes(debouncedSchoolSearch.toLowerCase());
-      const matchStatus = schoolStatusFilter === "semua" || s.status === schoolStatusFilter;
-      return matchSearch && matchStatus;
-    });
-  }, [schoolsList, debouncedSchoolSearch, schoolStatusFilter]);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const selectedTab = params.get("tab");
+    const searchFromUrl = params.get("search") || "";
+    if (selectedTab === "monitoring") {
+      setSearchQuery(searchFromUrl);
+      setDebouncedSearchQuery(searchFromUrl);
+      setStatusFilter("semua");
+    } else if (selectedTab === "schools") {
+      setSchoolSearchQuery(searchFromUrl);
+      setDebouncedSchoolSearch(searchFromUrl);
+      setSchoolStatusFilter("semua");
+    }
+  }, [location.search, location.key]);
 
-  // School stats
-  const schoolStats = useMemo(() => ({
-    approved: schoolsList.filter((s) => s.status === "approved").length,
-    pending: schoolsList.filter((s) => s.status === "pending").length,
-    rejected: schoolsList.filter((s) => s.status === "rejected").length,
-  }), [schoolsList]);
+  const filteredSchools = schoolsList;
 
   // Handler: Add School
   const handleAddSchool = async (e) => {
     e.preventDefault();
-    if (!newSchoolNpsn.trim() || !newSchoolName.trim()) {
-      setAddSchoolError("Semua field harus diisi.");
+    if (
+      !newSchoolNpsn.trim()
+      || !newSchoolName.trim()
+      || !newSchoolEmail.trim()
+      || !newSchoolPhone.trim()
+    ) {
+      setAddSchoolError("NPSN, nama sekolah, email, dan nomor telepon wajib diisi.");
       return;
     }
     setIsAddingSchool(true);
@@ -182,11 +252,20 @@ function Dashboard() {
       const res = await api.post("/api/schools", {
         npsn: newSchoolNpsn.trim(),
         name: newSchoolName.trim(),
+        email: newSchoolEmail.trim(),
+        phone: newSchoolPhone.trim(),
       });
-      setToastMessage(res.data?.message || "Sekolah berhasil ditambahkan!");
+      const message = res.data?.message || "Sekolah berhasil ditambahkan!";
+      if (res.data?.notificationSent === false) {
+        alert(message);
+      } else {
+        setToastMessage(message);
+      }
       setShowAddSchoolModal(false);
       setNewSchoolNpsn("");
       setNewSchoolName("");
+      setNewSchoolEmail("");
+      setNewSchoolPhone("");
       fetchSchools();
     } catch (err) {
       setAddSchoolError(err.response?.data?.error || "Gagal menambahkan sekolah.");
@@ -200,14 +279,31 @@ function Dashboard() {
     setEditingSchool(school);
     setEditSchoolName(school.name || "");
     setEditSchoolStatus(school.status || "approved");
-    setEditSchoolApps(Array.isArray(school.app_access) ? [...school.app_access] : []);
+    const mode = school.app_access_mode || "selected";
+    const selectedApps = Array.isArray(school.app_access) ? [...school.app_access] : [];
+    setEditSchoolAppAccessMode(mode);
+    setEditSchoolApps(mode === "all" ? availableApps.map((app) => app.id) : selectedApps);
   };
 
   // Handler: Toggle School App
   const handleToggleSchoolApp = (appId) => {
-    setEditSchoolApps((prev) => 
-      prev.includes(appId) ? prev.filter((id) => id !== appId) : [...prev, appId]
+    const nextApps = editSchoolApps.includes(appId)
+      ? editSchoolApps.filter((id) => id !== appId)
+      : [...editSchoolApps, appId];
+    setEditSchoolApps(nextApps);
+    setEditSchoolAppAccessMode(
+      nextApps.length === availableApps.length ? "all" : "selected",
     );
+  };
+
+  const handleSelectAllSchoolApps = () => {
+    setEditSchoolApps(availableApps.map((app) => app.id));
+    setEditSchoolAppAccessMode("all");
+  };
+
+  const handleClearAllSchoolApps = () => {
+    setEditSchoolApps([]);
+    setEditSchoolAppAccessMode("selected");
   };
 
   // Handler: Save School Changes
@@ -220,7 +316,8 @@ function Dashboard() {
         status: editSchoolStatus,
       });
       await api.put(`/api/schools/${editingSchool.npsn}/app-access`, {
-        applicationIds: editSchoolApps,
+        mode: editSchoolAppAccessMode,
+        applicationIds: editSchoolAppAccessMode === "all" ? [] : editSchoolApps,
       });
       setToastMessage(`Perubahan untuk sekolah "${editSchoolName}" berhasil disimpan!`);
       setEditingSchool(null);
@@ -232,25 +329,23 @@ function Dashboard() {
     }
   };
 
-  // Handler: Reset Password
-  const handleResetPassword = async (e) => {
-    e.preventDefault();
-    if (!resetPasswordVal.trim()) {
-      alert("Password baru tidak boleh kosong.");
-      return;
-    }
-    setIsResettingPassword(true);
+  const handleSendSchoolTemporaryPassword = async (school) => {
+    const action = school.password_change_required
+      ? "mengirim ulang password sementara"
+      : "mereset password dan mengeluarkan sesi sekolah yang sedang aktif";
+    if (!window.confirm(`Lanjutkan ${action} untuk ${school.name}?`)) return;
+
+    setSendingSchoolPasswordId(school.npsn);
     try {
-      const res = await api.patch(`/api/schools/${resetSchool.npsn}/reset-password`, {
-        password: resetPasswordVal.trim(),
-      });
-      setToastMessage(res.data?.message || `Password sekolah ${resetSchool.name} berhasil direset!`);
-      setResetSchool(null);
-      setResetPasswordVal("");
+      const { data } = await api.post(
+        `/api/schools/${school.npsn}/send-temporary-password`,
+      );
+      setToastMessage(data?.message || "Password sementara dikirim ke email sekolah.");
+      fetchSchools();
     } catch (err) {
-      alert(err.response?.data?.error || "Gagal mereset password.");
+      alert(err.response?.data?.error || "Gagal mengirim password sementara.");
     } finally {
-      setIsResettingPassword(false);
+      setSendingSchoolPasswordId("");
     }
   };
 
@@ -272,14 +367,20 @@ function Dashboard() {
 
   useEffect(() => {
     if (isSuperUser) {
-      fetchUsers();
-      fetchSchools();
       api
         .get("/api/public-apps")
         .then((res) => setAllAppsList(res.data?.applications || []))
         .catch(() => {});
     }
   }, [isSuperUser]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  useEffect(() => {
+    fetchSchools();
+  }, [fetchSchools]);
 
   const availableApps = allAppsList.length > 0 ? allAppsList : apps;
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -323,6 +424,7 @@ function Dashboard() {
     role: "medium_user",
     status: "approved",
     appAccess: [],
+    department: "",
   });
   const [isSavingUser, setIsSavingUser] = useState(false);
 
@@ -334,6 +436,7 @@ function Dashboard() {
       appAccess: Array.isArray(targetUser.app_access)
         ? [...targetUser.app_access]
         : [],
+      department: targetUser.institution || "",
     });
   };
 
@@ -363,9 +466,13 @@ function Dashboard() {
 
   const handleSaveUserChanges = async () => {
     if (!editingUser) return;
+    if (editForm.role === "admin" && !editForm.department.trim()) {
+      alert("Bagian admin wajib diisi.");
+      return;
+    }
     setIsSavingUser(true);
     try {
-      const { role, status, appAccess } = editForm;
+      const { role, status, appAccess, department } = editForm;
 
       // 1. Simpan perubahan Role jika ada perubahan
       if (role !== editingUser.role) {
@@ -373,10 +480,15 @@ function Dashboard() {
       }
 
       // 2. Simpan perubahan Hak Akses Aplikasi
-      const newAccess = role === "super_user" ? [] : appAccess;
+      const newAccess = ["super_user", "admin"].includes(role) ? [] : appAccess;
       await api.put(`/api/users/${editingUser.id}/app-access`, {
         applicationIds: newAccess,
       });
+      if (role === "admin" && department.trim() !== editingUser.institution) {
+        await api.patch(`/api/users/${editingUser.id}/admin-profile`, {
+          department: department.trim(),
+        });
+      }
 
       // 3. Simpan perubahan Status jika ada perubahan
       if (status !== editingUser.status) {
@@ -402,11 +514,6 @@ function Dashboard() {
     }
   };
 
-  const pendingCount = useMemo(
-    () => usersList.filter((u) => u.status === "pending").length,
-    [usersList],
-  );
-
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
@@ -415,18 +522,7 @@ function Dashboard() {
     return () => clearTimeout(timeoutId);
   }, [searchQuery]);
 
-  const filteredUsers = useMemo(() => {
-    return usersList.filter((u) => {
-      const matchesSearch =
-        u.full_name
-          ?.toLowerCase()
-          .includes(debouncedSearchQuery.toLowerCase()) ||
-        u.email?.toLowerCase().includes(debouncedSearchQuery.toLowerCase());
-      const matchesStatus =
-        statusFilter === "semua" || u.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
-  }, [usersList, debouncedSearchQuery, statusFilter]);
+  const filteredUsers = usersList;
 
   const handleApprove = async (id) => {
     setActionLoadingId(id);
@@ -512,6 +608,34 @@ function Dashboard() {
     } finally {
       setActionLoadingId(null);
     }
+  };
+
+  const handleSendAdminTemporaryPassword = async (targetUser) => {
+    if (!window.confirm(`Kirim password sementara baru kepada ${targetUser.full_name}? Sesi admin yang aktif akan dikeluarkan.`)) {
+      return;
+    }
+    setSendingAdminPasswordId(targetUser.id);
+    try {
+      const { data } = await api.post(
+        `/api/users/admins/${targetUser.id}/send-temporary-password`,
+      );
+      setToastMessage(data.message || "Password sementara berhasil dikirim.");
+      await fetchUsers();
+    } catch (error) {
+      alert(error.response?.data?.error || "Gagal mengirim password sementara.");
+    } finally {
+      setSendingAdminPasswordId("");
+    }
+  };
+
+  const handleAdminAccountCreated = (result) => {
+    if (result.notificationSent === false) {
+      alert(result.message);
+    } else {
+      setToastMessage(result.message);
+    }
+    setShowAdminAccountModal(false);
+    fetchUsers();
   };
 
   const fetchPublicApps = () => {
@@ -732,6 +856,19 @@ function Dashboard() {
       {/* TAB 2: MONITORING PENGGUNA (Khusus Super User) */}
       {activeTab === "monitoring" && isSuperUser && (
         <div className="monitoring-container">
+          <div className="admin-management-toolbar">
+            <div>
+              <h2>Kelola Pengguna</h2>
+              <p>Buat akun admin dan atur role akun pengguna.</p>
+            </div>
+            <button
+              type="button"
+              className="btn-save-changes"
+              onClick={() => setShowAdminAccountModal(true)}
+            >
+              <ShieldPlus size={16} /> Buat Akun Admin
+            </button>
+          </div>
           <div className="monitoring-filter-bar">
             <label className="search-input monitoring-search">
               <Search size={18} />
@@ -792,6 +929,9 @@ function Dashboard() {
                           <div className="user-name-cell">
                             <strong>{u.full_name}</strong>
                             <span>{u.email}</span>
+                            {u.role === "admin" && u.institution && (
+                              <span>{u.institution}</span>
+                            )}
                           </div>
                         </td>
                         <td>
@@ -800,8 +940,10 @@ function Dashboard() {
                             style={{ fontSize: "0.72rem" }}
                           >
                             {u.role === "super_user"
-                              ? "Super User"
-                              : "Medium User"}
+                              ? "Super Admin"
+                              : u.role === "admin"
+                                ? "Admin"
+                                : "Staff"}
                           </span>
                         </td>
                         <td>
@@ -819,6 +961,10 @@ function Dashboard() {
                           {u.role === "super_user" ? (
                             <span className="pill-all-access">
                               Semua Aplikasi
+                            </span>
+                          ) : u.role === "admin" ? (
+                            <span className="pill-all-access">
+                              Kelola Aplikasi
                             </span>
                           ) : (
                             <div className="app-pill-summary-list">
@@ -882,10 +1028,24 @@ function Dashboard() {
                             <button
                               className="btn-edit-user"
                               onClick={() => handleOpenEditUser(u)}
-                              title="Edit Role & Akses"
+                              title="Edit Role, Bagian & Akses"
                             >
                               <Pencil size={14} /> Edit
                             </button>
+
+                            {u.role === "admin" && (
+                              <button
+                                className="btn-edit-user"
+                                disabled={sendingAdminPasswordId === u.id}
+                                onClick={() => handleSendAdminTemporaryPassword(u)}
+                                title="Kirim password sementara baru"
+                              >
+                                <KeyRound size={14} />
+                                {sendingAdminPasswordId === u.id
+                                  ? "Mengirim..."
+                                  : u.password_change_required ? "Kirim Password" : "Reset Password"}
+                              </button>
+                            )}
 
                             {u.status === "pending" && (
                               <button
@@ -914,6 +1074,18 @@ function Dashboard() {
                   })}
                 </tbody>
               </table>
+              {hasMoreUsers && (
+                <div className="pagination-footer">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isLoadingMoreUsers}
+                    onClick={() => fetchUsers({ cursor: usersCursor, append: true })}
+                  >
+                    {isLoadingMoreUsers ? "Memuat..." : "Muat lebih banyak"}
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="inline-empty">
@@ -934,13 +1106,31 @@ function Dashboard() {
               <h2>Kelola Sekolah</h2>
               <p>Atur akun sekolah, verifikasi, dan akses aplikasi.</p>
             </div>
-            <Button
-              type="button"
-              className="button button-primary school-add-button"
-              onClick={() => setShowAddSchoolModal(true)}
-            >
-              <Plus size={17} strokeWidth={2.25} /> Tambah Sekolah
-            </Button>
+            <div className="school-admin-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                className="button button-secondary school-add-button"
+                onClick={() => setShowSchoolExcelModal(true)}
+              >
+                <FileSpreadsheet size={17} /> Upload Excel
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="button button-secondary school-add-button"
+                onClick={() => setShowSchoolImportGuide(true)}
+              >
+                <BookOpen size={17} /> Panduan
+              </Button>
+              <Button
+                type="button"
+                className="button button-primary school-add-button"
+                onClick={() => setShowAddSchoolModal(true)}
+              >
+                <Plus size={17} strokeWidth={2.25} /> Tambah Sekolah
+              </Button>
+            </div>
           </div>
           <div className="monitoring-filter-bar">
             <label className="search-input monitoring-search">
@@ -998,6 +1188,8 @@ function Dashboard() {
                       <td>
                         <div className="user-name-cell">
                           <strong>{school.name}</strong>
+                          <span>{school.email || "Email belum diisi"}</span>
+                          <span>{school.phone || "Telepon belum diisi"}</span>
                         </div>
                       </td>
                       <td>
@@ -1013,29 +1205,33 @@ function Dashboard() {
                         </span>
                       </td>
                       <td>
-                        <div className="app-pill-summary-list">
-                          {(school.app_access || []).length > 0 ? (
-                            <>
-                              {school.app_access.slice(0, 3).map((appId) => {
-                                const app = availableApps.find((a) => a.id === appId);
-                                return (
-                                  <span key={appId} className="app-pill-tag">
-                                    {app?.name || appId}
+                        {school.app_access_mode === "all" ? (
+                          <span className="pill-all-access">Semua Aplikasi</span>
+                        ) : (
+                          <div className="app-pill-summary-list">
+                            {(school.app_access || []).length > 0 ? (
+                              <>
+                                {school.app_access.slice(0, 3).map((appId) => {
+                                  const app = availableApps.find((a) => a.id === appId);
+                                  return (
+                                    <span key={appId} className="app-pill-tag">
+                                      {app?.name || appId}
+                                    </span>
+                                  );
+                                })}
+                                {school.app_access.length > 3 && (
+                                  <span className="app-pill-more">
+                                    +{school.app_access.length - 3}
                                   </span>
-                                );
-                              })}
-                              {school.app_access.length > 3 && (
-                                <span className="app-pill-more">
-                                  +{school.app_access.length - 3}
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic" }}>
-                              Belum ada akses
-                            </span>
-                          )}
-                        </div>
+                                )}
+                              </>
+                            ) : (
+                              <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic" }}>
+                                Belum ada akses
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td>
                         {school.created_at
@@ -1048,6 +1244,17 @@ function Dashboard() {
                       </td>
                       <td>
                         <div className="action-buttons">
+                          <button
+                            className="btn-edit-user"
+                            onClick={() => handleSendSchoolTemporaryPassword(school)}
+                            disabled={sendingSchoolPasswordId === school.npsn}
+                            title="Generate dan kirim password sementara; sekolah wajib menggantinya saat login"
+                          >
+                            <KeyRound size={14} />
+                            {sendingSchoolPasswordId === school.npsn
+                              ? "Mengirim..."
+                              : school.password_change_required ? "Kirim password" : "Reset password"}
+                          </button>
                           <button
                             className="btn-edit-user"
                             onClick={() => handleOpenEditSchool(school)}
@@ -1069,6 +1276,18 @@ function Dashboard() {
                   ))}
                 </tbody>
               </table>
+              {hasMoreSchools && (
+                <div className="pagination-footer">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isLoadingMoreSchools}
+                    onClick={() => fetchSchools({ cursor: schoolsCursor, append: true })}
+                  >
+                    {isLoadingMoreSchools ? "Memuat..." : "Muat lebih banyak"}
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="inline-empty">
@@ -1077,6 +1296,13 @@ function Dashboard() {
             </div>
           )}
         </div>
+      )}
+
+      {showAdminAccountModal && (
+        <AdminAccountModal
+          onClose={() => setShowAdminAccountModal(false)}
+          onCreated={handleAdminAccountCreated}
+        />
       )}
 
       {/* MODAL DETAIL PENGGUNA */}
@@ -1111,10 +1337,18 @@ function Dashboard() {
                 <label>Role</label>
                 <span>
                   {selectedUser.role === "super_user"
-                    ? "Super User"
-                    : "Medium User"}
+                    ? "Super Admin"
+                    : selectedUser.role === "admin"
+                      ? "Admin"
+                      : "Staff"}
                 </span>
               </div>
+              {selectedUser.role === "admin" && (
+                <div className="detail-row">
+                  <label>Bagian</label>
+                  <span>{selectedUser.institution || "-"}</span>
+                </div>
+              )}
               <div className="detail-row">
                 <label>Status Akun</label>
                 <span className={`status-badge-pill ${selectedUser.status}`}>
@@ -1126,6 +1360,10 @@ function Dashboard() {
                 {selectedUser.role === "super_user" ? (
                   <span className="pill-all-access">
                     Semua Aplikasi (Akses Penuh)
+                  </span>
+                ) : selectedUser.role === "admin" ? (
+                  <span className="pill-all-access">
+                    Kelola Aplikasi (Tambah & Atur Status)
                   </span>
                 ) : (
                   <div className="app-pill-summary-list">
@@ -1261,6 +1499,26 @@ function Dashboard() {
                   </div>
 
                   <div
+                    className={`role-radio-option ${editForm.role === "admin" ? "selected" : ""}`}
+                    onClick={() =>
+                      setEditForm((prev) => ({ ...prev, role: "admin" }))
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="userRole"
+                      checked={editForm.role === "admin"}
+                      onChange={() => {}}
+                    />
+                    <div>
+                      <strong>Admin</strong>
+                      <div style={{ fontSize: "0.74rem", color: "var(--muted)" }}>
+                        Tambah aplikasi dan atur status available/offline
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
                     className={`role-radio-option ${editForm.role === "super_user" ? "selected" : ""}`}
                     onClick={() =>
                       setEditForm((prev) => ({ ...prev, role: "super_user" }))
@@ -1283,6 +1541,18 @@ function Dashboard() {
                   </div>
                 </div>
               </div>
+
+              {editForm.role === "admin" && (
+                <div className="form-group-block">
+                  <AdminDepartmentSelect
+                    value={editForm.department}
+                    onChange={(department) =>
+                      setEditForm((prev) => ({ ...prev, department }))
+                    }
+                    disabled={isSavingUser}
+                  />
+                </div>
+              )}
 
               {/* Status Akun */}
               <div className="form-group-block">
@@ -1331,6 +1601,11 @@ function Dashboard() {
                       <strong>Super User</strong> secara otomatis memiliki izin
                       akses ke seluruh aplikasi portal.
                     </span>
+                  </div>
+                ) : editForm.role === "admin" ? (
+                  <div className="admin-role-permission-note">
+                    Admin dapat melihat dan menambah aplikasi serta mengubah statusnya
+                    menjadi available/offline. Pengelolaan akun tetap khusus Super Admin.
                   </div>
                 ) : (
                   <>
@@ -1451,7 +1726,7 @@ function Dashboard() {
                 <span className="school-create-icon"><GraduationCap size={20} /></span>
                 <div>
                   <h3>Tambah Sekolah</h3>
-                  <p>Daftarkan sekolah menggunakan NPSN.</p>
+                  <p>Daftarkan NPSN, email, dan nomor telepon sekolah.</p>
                 </div>
               </div>
               <button className="modal-close" disabled={isAddingSchool} onClick={() => setShowAddSchoolModal(false)}>
@@ -1492,7 +1767,37 @@ function Dashboard() {
                     disabled={isAddingSchool}
                   />
                 </div>
-                <div className="school-create-note"><CheckCircle2 size={17} /><span>Aplikasi kategori Pendidikan akan diberikan otomatis. Sekolah perlu memverifikasi email sebelum akses dibuka.</span></div>
+                <div className="form-group school-form-group">
+                  <label htmlFor="new-school-email">Email Sekolah</label>
+                  <input
+                    id="new-school-email"
+                    type="email"
+                    autoComplete="email"
+                    value={newSchoolEmail}
+                    onChange={(e) => setNewSchoolEmail(e.target.value)}
+                    placeholder="contoh: sekolah@email.com"
+                    required
+                    disabled={isAddingSchool}
+                  />
+                  <span>Email ini menerima password sementara dan kode verifikasi login.</span>
+                </div>
+                <div className="form-group school-form-group">
+                  <label htmlFor="new-school-phone">Nomor Telepon Sekolah</label>
+                  <input
+                    id="new-school-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={30}
+                    value={newSchoolPhone}
+                    onChange={(e) => setNewSchoolPhone(e.target.value)}
+                    placeholder="Contoh: +62 812-3456-7890"
+                    required
+                    disabled={isAddingSchool}
+                  />
+                  <span>Masukkan 8-15 digit nomor yang dapat dihubungi.</span>
+                </div>
+                <div className="school-create-note"><CheckCircle2 size={17} /><span>Aplikasi kategori Pendidikan diberikan otomatis. Sekolah menerima password sementara melalui email, lalu login dengan NPSN, password, dan kode verifikasi email. Password wajib diganti sebelum menggunakan portal.</span></div>
               </div>
               <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px", padding: "16px 20px", borderTop: "1px solid var(--line)" }}>
                 <button type="button" className="btn-cancel" disabled={isAddingSchool} onClick={() => setShowAddSchoolModal(false)}>
@@ -1506,6 +1811,16 @@ function Dashboard() {
             </form>
           </div>
         </div>
+      )}
+
+      {showSchoolExcelModal && (
+        <SchoolExcelImportModal
+          onClose={() => setShowSchoolExcelModal(false)}
+          onImported={() => fetchSchools()}
+        />
+      )}
+      {showSchoolImportGuide && (
+        <SchoolImportGuideModal onClose={() => setShowSchoolImportGuide(false)} />
       )}
 
       {/* MODAL EDIT SEKOLAH */}
@@ -1550,9 +1865,33 @@ function Dashboard() {
               <div className="form-group-block">
                 <div className="app-selection-header">
                   <label style={{ margin: 0 }}>
-                    Aplikasi yang Diizinkan ({editSchoolApps.length} dipilih)
+                    Aplikasi yang Diizinkan ({editSchoolAppAccessMode === "all" ? "Semua" : `${editSchoolApps.length} dipilih`})
                   </label>
+                  <div className="app-selection-actions">
+                    <button
+                      type="button"
+                      className="btn-text-action"
+                      onClick={handleSelectAllSchoolApps}
+                      disabled={isSavingSchool || availableApps.length === 0}
+                    >
+                      Pilih Semua
+                    </button>
+                    <span style={{ color: "var(--line)" }}>|</span>
+                    <button
+                      type="button"
+                      className="btn-text-action"
+                      onClick={handleClearAllSchoolApps}
+                      disabled={isSavingSchool || editSchoolApps.length === 0}
+                    >
+                      Hapus Semua
+                    </button>
+                  </div>
                 </div>
+                <p className="app-access-mode-note">
+                  {editSchoolAppAccessMode === "all"
+                    ? "Semua aplikasi, termasuk yang ditambahkan nanti, otomatis tersedia."
+                    : "Sekolah hanya dapat membuka aplikasi yang dipilih."}
+                </p>
                 <div className="apps-checklist-grid">
                   {availableApps.map((app) => {
                     const isChecked = editSchoolApps.includes(app.id);

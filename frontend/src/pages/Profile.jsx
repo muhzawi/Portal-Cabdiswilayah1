@@ -35,17 +35,19 @@ function Profile() {
           <div className="profile-detail-item">
             <MapPin size={18} />
             <div>
-              <span>Asal instansi</span>
+              <span>{user.role === "admin" ? "Bagian / Bidang" : "Asal instansi"}</span>
               <strong>{user.institution || "-"}</strong>
             </div>
           </div>
-          <div className="profile-detail-item">
-            <UserRound size={18} />
-            <div>
-              <span>{user.role === "school_user" ? "NPSN" : "NIP"}</span>
-              <strong>{user.nip || "-"}</strong>
+          {user.role !== "admin" && (
+            <div className="profile-detail-item">
+              <UserRound size={18} />
+              <div>
+                <span>{user.role === "school_user" ? "NPSN" : "NIP"}</span>
+                <strong>{user.nip || "-"}</strong>
+              </div>
             </div>
-          </div>
+          )}
         </div>
         {user.role !== "school_user" && <div className="profile-overview-actions">
           <Button
